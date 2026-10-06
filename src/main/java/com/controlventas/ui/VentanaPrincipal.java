@@ -1,15 +1,17 @@
 package com.controlventas.ui;
 
-import com.controlventas.model.Cliente;
-import com.controlventas.model.Venta;
-
-import javax.swing.*;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.JFrame;
+import javax.swing.JTabbedPane;
+
+import com.controlventas.model.Cliente;
+import com.controlventas.model.Venta;
+
 public class VentanaPrincipal extends JFrame {
     private final List<Cliente> clientes = new ArrayList<>();
-    private final List<Venta> ventas = new ArrayList<>();   // temporal, luego repositorio
+    private final List<Venta> ventas = new ArrayList<>();
 
     public VentanaPrincipal() {
         super("Control de Ventas");
