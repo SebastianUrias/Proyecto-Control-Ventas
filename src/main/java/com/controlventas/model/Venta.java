@@ -1,10 +1,16 @@
 package com.controlventas.model;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 
-public record Venta(LocalDate fecha, Cliente cliente, BigDecimal precioUnitario, int cantidad) {
+public record Venta(LocalDate fecha, Cliente cliente, BigDecimal precioTonelada, BigDecimal kilos) {
+    public static BigDecimal calcularTotal(BigDecimal precioTonelada, BigDecimal kilos) {
+        return precioTonelada.multiply(kilos)
+                .divide(BigDecimal.valueOf(1000), 2, RoundingMode.HALF_UP);
+    }
+
     public BigDecimal total() {
-        return precioUnitario.multiply(BigDecimal.valueOf(cantidad));
+        return calcularTotal(precioTonelada, kilos);
     }
 }
