@@ -92,13 +92,6 @@ public class PanelNuevaVenta extends JPanel {
         g.weightx = 1;
         add(campo, g);
     }
-
-    private void agregarBotonRapido(JPanel panel, String etiqueta, String kilos) {
-        JButton boton = new JButton(etiqueta);
-        boton.addActionListener(e -> txtKilos.setText(kilos));
-        panel.add(boton);
-    }
-
     private BigDecimal leerDecimal(JTextField campo) {
         try {
             String texto = campo.getText().trim().replace(',', '.');

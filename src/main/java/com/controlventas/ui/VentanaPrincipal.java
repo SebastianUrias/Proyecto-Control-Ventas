@@ -18,6 +18,7 @@ public class VentanaPrincipal extends JFrame {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(1100, 700);
         setLocationRelativeTo(null);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Nueva venta", new PanelNuevaVenta(clientes, ventas::add));
