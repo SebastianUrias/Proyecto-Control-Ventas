@@ -1,8 +1,7 @@
 package com.controlventas.ui;
 
+import javax.swing.*;
 import java.awt.Font;
-
-import javax.swing.UIManager;
 
 public class Estilo {
     public static final Font NORMAL = new Font("Segoe UI", Font.PLAIN, 20);
