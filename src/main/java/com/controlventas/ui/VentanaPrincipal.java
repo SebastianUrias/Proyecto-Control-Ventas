@@ -8,21 +8,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class VentanaPrincipal extends JFrame {
-    private final List<Cliente> clientes = new ArrayList<>(List.of(
-            new Cliente("Juan", "Pérez", "López"),
-            new Cliente("María", "García", "Ruiz")));
-    private final List<Venta> ventas = new ArrayList<>();   // temporal, luego repositorio
+    private final List<Cliente> clientes = new ArrayList<>();
+    private final List<Venta> ventas = new ArrayList<>();
 
     public VentanaPrincipal() {
         super("Control de Ventas");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(900, 600);
+        setSize(1100, 700);
         setLocationRelativeTo(null);
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Nueva venta", new PanelNuevaVenta(clientes, ventas::add));
-        tabs.addTab("Ventas", new JPanel());    // pendiente
-        tabs.addTab("Resumen", new JPanel());   // pendiente
+        tabs.addTab("Consultar cliente", new PanelConsultar(ventas));
         add(tabs);
     }
 }
