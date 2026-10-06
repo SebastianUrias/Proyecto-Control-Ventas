@@ -1,32 +1,35 @@
 package com.controlventas.ui;
 
-import com.controlventas.model.Cliente;
-import com.controlventas.model.Venta;
-
-import javax.swing.*;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import java.awt.*;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.text.Normalizer;
+import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+
+import com.controlventas.model.Cliente;
+import com.controlventas.model.Venta;
+
 public class PanelNuevaVenta extends JPanel {
     private static final Locale LOCALE_MX = Locale.forLanguageTag("es-MX");
     private static final NumberFormat MONEDA = NumberFormat.getCurrencyInstance(LOCALE_MX);
 
-    private final JTextField txtNombre = new JTextField(16);
-    private final JTextField txtPaterno = new JTextField(16);
-    private final JTextField txtMaterno = new JTextField(16);
-    private final JTextField txtPrecio = new JTextField(12);
-    private final JSpinner spnCantidad = new JSpinner(new SpinnerNumberModel(1, 1, 100000, 1));
-    private final JLabel lblTotal = new JLabel(MONEDA.format(0));
-
-    private final List<Cliente> clientes;
     private final List<Cliente> clientes;
     private final Consumer<Venta> alGuardar;
     private final JTextField txtNombre = new JTextField(18);
@@ -37,7 +40,6 @@ public class PanelNuevaVenta extends JPanel {
     private final JLabel lblTotal = new JLabel(MONEDA.format(BigDecimal.ZERO));
 
     public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar) {
-        this.clientes = clientes;
         this.clientes = clientes;
         this.alGuardar = alGuardar;
 
@@ -55,9 +57,6 @@ public class PanelNuevaVenta extends JPanel {
 
         JPanel campoKilos = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         campoKilos.add(txtKilos);
-        agregarBotonRapido(campoKilos, "200 kg", "200");
-        agregarBotonRapido(campoKilos, "300 kg", "300");
-        agregarBotonRapido(campoKilos, "500 kg", "500");
         fila(g, 4, "Kilos vendidos:", campoKilos);
 
         lblTotal.setFont(Estilo.TOTAL);
