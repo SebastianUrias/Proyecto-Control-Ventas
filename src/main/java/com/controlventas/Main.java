@@ -1,9 +1,9 @@
 package com.controlventas;
 
+import javax.swing.SwingUtilities;
+
 import com.controlventas.ui.Estilo;
 import com.controlventas.ui.VentanaPrincipal;
-
-import javax.swing.SwingUtilities;
 
 public class Main {
     public static void main(String[] args) {

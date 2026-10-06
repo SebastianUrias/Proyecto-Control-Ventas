@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
@@ -29,6 +30,10 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
 
 import com.controlventas.model.Cliente;
 import com.controlventas.model.Planta;
@@ -38,6 +43,9 @@ import com.controlventas.model.Venta;
 public class PanelNuevaVenta extends JPanel {
     private static final Locale LOCALE_MX = Locale.forLanguageTag("es-MX");
     private static final NumberFormat MONEDA = NumberFormat.getCurrencyInstance(LOCALE_MX);
+    private static final Pattern FORMATO_NOMBRE = Pattern.compile("[\\p{L}\\p{M} '\\u2019-]*");
+    private static final Pattern FORMATO_TELEFONO = Pattern.compile("[0-9]{0,10}");
+    private static final Pattern FORMATO_NUMERO = Pattern.compile("[0-9]*([.,][0-9]*)?");
 
     private final List<Cliente> clientes;
     private final Consumer<Venta> alGuardar;
@@ -56,6 +64,13 @@ public class PanelNuevaVenta extends JPanel {
     public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar) {
         this.clientes = clientes;
         this.alGuardar = alGuardar;
+
+        aplicarFiltro(txtNombre, FORMATO_NOMBRE);
+        aplicarFiltro(txtApellidoPaterno, FORMATO_NOMBRE);
+        aplicarFiltro(txtApellidoMaterno, FORMATO_NOMBRE);
+        aplicarFiltro(txtTelefono, FORMATO_TELEFONO);
+        aplicarFiltro(txtPrecio, FORMATO_NUMERO);
+        aplicarFiltro(txtKilos, FORMATO_NUMERO);
 
         for (Producto producto : Producto.values()) {
             cmbProducto.addItem(producto);
@@ -148,6 +163,28 @@ public class PanelNuevaVenta extends JPanel {
         g.fill = GridBagConstraints.HORIZONTAL;
         g.anchor = GridBagConstraints.WEST;
         contenido.add(campo, g);
+    }
+
+    private static void aplicarFiltro(JTextField campo, Pattern formato) {
+        ((AbstractDocument) campo.getDocument()).setDocumentFilter(new DocumentFilter() {
+            @Override
+            public void insertString(FilterBypass bypass, int offset, String texto, AttributeSet attrs)
+                    throws BadLocationException {
+                replace(bypass, offset, 0, texto, attrs);
+            }
+
+            @Override
+            public void replace(FilterBypass bypass, int offset, int longitud, String texto, AttributeSet attrs)
+                    throws BadLocationException {
+                String actual = bypass.getDocument().getText(0, bypass.getDocument().getLength());
+                String insercion = texto == null ? "" : texto;
+                String nuevo = actual.substring(0, offset) + insercion
+                        + actual.substring(offset + longitud);
+                if (formato.matcher(nuevo).matches()) {
+                    bypass.replace(offset, longitud, insercion, attrs);
+                }
+            }
+        });
     }
 
     private static DocumentListener escuchar(Runnable accion) {
@@ -244,8 +281,8 @@ public class PanelNuevaVenta extends JPanel {
             aviso("Escribe el apellido paterno del cliente.", txtApellidoPaterno);
             return;
         }
-        if (telefono.isEmpty()) {
-            aviso("Escribe el teléfono del cliente.", txtTelefono);
+        if (!telefono.matches("[0-9]{10}")) {
+            aviso("Escribe un teléfono de exactamente 10 dígitos.", txtTelefono);
             return;
         }
         if (producto == null) {
