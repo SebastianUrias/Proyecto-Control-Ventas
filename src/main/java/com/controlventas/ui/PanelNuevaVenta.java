@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -19,6 +20,7 @@ import java.util.regex.Pattern;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
+import javax.swing.DefaultListModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -26,8 +28,11 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.ListSelectionModel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.AbstractDocument;
@@ -54,12 +59,18 @@ public class PanelNuevaVenta extends JPanel {
     private final JTextField txtApellidoPaterno = new JTextField(18);
     private final JTextField txtApellidoMaterno = new JTextField(18);
     private final JTextField txtTelefono = new JTextField(18);
+    private final JButton btnCambiarCliente = new JButton("Cambiar");
+    private final DefaultListModel<Cliente> modeloSugerencias = new DefaultListModel<>();
+    private final JList<Cliente> listaSugerencias = new JList<>(modeloSugerencias);
+    private final JPopupMenu popupSugerencias = new JPopupMenu();
     private final JComboBox<Producto> cmbProducto = new JComboBox<>();
     private final JComboBox<Planta> cmbPlanta = new JComboBox<>();
     private final JLabel lblAyuda = new JLabel(" ");
     private final JTextField txtPrecio = new JTextField(18);
     private final JTextField txtKilos = new JTextField(18);
     private final JLabel lblTotal = new JLabel(MONEDA.format(BigDecimal.ZERO));
+    private boolean seleccionandoCliente;
+    private Cliente clienteSeleccionado;
 
     public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar) {
         this.clientes = clientes;
@@ -71,6 +82,7 @@ public class PanelNuevaVenta extends JPanel {
         aplicarFiltro(txtTelefono, FORMATO_TELEFONO);
         aplicarFiltro(txtPrecio, FORMATO_NUMERO);
         aplicarFiltro(txtKilos, FORMATO_NUMERO);
+        configurarSugerencias();
 
         for (Producto producto : Producto.values()) {
             cmbProducto.addItem(producto);
@@ -101,6 +113,14 @@ public class PanelNuevaVenta extends JPanel {
 
         fila(g, 0, "Teléfono:", txtTelefono);
         fila(g, 1, "Nombre:", txtNombre);
+        btnCambiarCliente.setToolTipText("Quitar el cliente seleccionado y elegir otro");
+        btnCambiarCliente.setVisible(false);
+        btnCambiarCliente.addActionListener(e -> cambiarClienteSeleccionado());
+        g.gridx = 2;
+        g.gridy = 1;
+        g.weightx = 0;
+        g.fill = GridBagConstraints.NONE;
+        contenido.add(btnCambiarCliente, g);
         fila(g, 2, "Apellido paterno:", txtApellidoPaterno);
         fila(g, 3, "Apellido materno:", txtApellidoMaterno);
         fila(g, 4, "Producto:", cmbProducto);
@@ -141,11 +161,7 @@ public class PanelNuevaVenta extends JPanel {
         cmbProducto.addActionListener(e -> actualizarEstado());
         cmbPlanta.addActionListener(e -> actualizarEstado());
 
-        // si el cliente ya existe, se rellena su teléfono
-        DocumentListener autocompletar = escuchar(this::autocompletarTelefono);
-        txtNombre.getDocument().addDocumentListener(autocompletar);
-        txtApellidoPaterno.getDocument().addDocumentListener(autocompletar);
-        txtApellidoMaterno.getDocument().addDocumentListener(autocompletar);
+        txtNombre.getDocument().addDocumentListener(escuchar(this::actualizarSugerencias));
 
         actualizarEstado();
     }
@@ -160,7 +176,7 @@ public class PanelNuevaVenta extends JPanel {
 
         g.gridx = 1;
         g.weightx = 1;
-        g.fill = GridBagConstraints.HORIZONTAL;
+        g.fill = GridBagConstraints.NONE;
         g.anchor = GridBagConstraints.WEST;
         contenido.add(campo, g);
     }
@@ -185,6 +201,144 @@ public class PanelNuevaVenta extends JPanel {
                 }
             }
         });
+    }
+
+    private void configurarSugerencias() {
+        popupSugerencias.setFocusable(false);
+        listaSugerencias.setFocusable(false);
+        listaSugerencias.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        listaSugerencias.setFont(Estilo.NORMAL);
+        listaSugerencias.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> lista, Object valor, int indice,
+                                                          boolean seleccionado, boolean enfocado) {
+                super.getListCellRendererComponent(lista, valor, indice, seleccionado, enfocado);
+                if (valor instanceof Cliente cliente) {
+                    setText(cliente + " — " + cliente.telefono());
+                }
+                return this;
+            }
+        });
+
+        JScrollPane scroll = new JScrollPane(listaSugerencias);
+        scroll.setBorder(null);
+        popupSugerencias.add(scroll);
+        listaSugerencias.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent evento) {
+                if (evento.getClickCount() == 1) {
+                    seleccionarClienteSugerido();
+                }
+            }
+        });
+
+        txtNombre.getInputMap().put(KeyStroke.getKeyStroke("DOWN"), "siguienteSugerencia");
+        txtNombre.getActionMap().put("siguienteSugerencia", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent evento) {
+                if (popupSugerencias.isVisible() && !modeloSugerencias.isEmpty()) {
+                    int siguiente = Math.min(listaSugerencias.getSelectedIndex() + 1,
+                            modeloSugerencias.size() - 1);
+                    listaSugerencias.setSelectedIndex(siguiente);
+                }
+            }
+        });
+        txtNombre.getInputMap().put(KeyStroke.getKeyStroke("UP"), "anteriorSugerencia");
+        txtNombre.getActionMap().put("anteriorSugerencia", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent evento) {
+                if (popupSugerencias.isVisible() && !modeloSugerencias.isEmpty()) {
+                    int anterior = Math.max(listaSugerencias.getSelectedIndex() - 1, 0);
+                    listaSugerencias.setSelectedIndex(anterior);
+                }
+            }
+        });
+        txtNombre.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "elegirSugerencia");
+        txtNombre.getActionMap().put("elegirSugerencia", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent evento) {
+                if (popupSugerencias.isVisible()) {
+                    seleccionarClienteSugerido();
+                }
+            }
+        });
+        txtNombre.getInputMap().put(KeyStroke.getKeyStroke("ESCAPE"), "cerrarSugerencias");
+        txtNombre.getActionMap().put("cerrarSugerencias", new javax.swing.AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent evento) {
+                popupSugerencias.setVisible(false);
+            }
+        });
+    }
+
+    private void actualizarSugerencias() {
+        if (seleccionandoCliente) {
+            return;
+        }
+        String prefijo = clave(txtNombre.getText());
+        modeloSugerencias.clear();
+        if (prefijo.isEmpty()) {
+            popupSugerencias.setVisible(false);
+            return;
+        }
+
+        clientes.stream()
+                .filter(cliente -> clave(cliente.nombre()).startsWith(prefijo))
+                .sorted(Comparator.comparing(Cliente::toString, String.CASE_INSENSITIVE_ORDER))
+                .forEach(modeloSugerencias::addElement);
+
+        if (modeloSugerencias.isEmpty() || !txtNombre.isShowing()) {
+            popupSugerencias.setVisible(false);
+            return;
+        }
+        int altoFila = listaSugerencias.getFontMetrics(listaSugerencias.getFont()).getHeight() + 8;
+        int alto = Math.min(modeloSugerencias.size(), 6) * altoFila;
+        popupSugerencias.setPreferredSize(new Dimension(txtNombre.getWidth(), alto));
+        popupSugerencias.show(txtNombre, 0, txtNombre.getHeight());
+    }
+
+    private void seleccionarClienteSugerido() {
+        Cliente cliente = listaSugerencias.getSelectedValue();
+        if (cliente == null && modeloSugerencias.size() == 1) {
+            cliente = modeloSugerencias.getElementAt(0);
+        }
+        if (cliente == null) {
+            return;
+        }
+
+        clienteSeleccionado = cliente;
+        seleccionandoCliente = true;
+        try {
+            txtNombre.setText(cliente.nombre());
+            txtApellidoPaterno.setText(cliente.apellidoPaterno());
+            txtApellidoMaterno.setText(cliente.apellidoMaterno());
+            txtTelefono.setText(cliente.telefono());
+        } finally {
+            seleccionandoCliente = false;
+        }
+        establecerIdentidadEditable(false);
+        popupSugerencias.setVisible(false);
+        actualizarEstado();
+        cmbProducto.requestFocusInWindow();
+    }
+
+    private void cambiarClienteSeleccionado() {
+        clienteSeleccionado = null;
+        establecerIdentidadEditable(true);
+        txtNombre.setText("");
+        txtApellidoPaterno.setText("");
+        txtApellidoMaterno.setText("");
+        txtTelefono.setText("");
+        actualizarEstado();
+        txtNombre.requestFocusInWindow();
+    }
+
+    private void establecerIdentidadEditable(boolean editable) {
+        txtNombre.setEditable(editable);
+        txtApellidoPaterno.setEditable(editable);
+        txtApellidoMaterno.setEditable(editable);
+        txtTelefono.setEditable(editable);
+        btnCambiarCliente.setVisible(!editable);
     }
 
     private static DocumentListener escuchar(Runnable accion) {
@@ -229,20 +383,7 @@ public class PanelNuevaVenta extends JPanel {
         txtPrecio.setEnabled(listo);
         txtKilos.setEnabled(listo);
         lblAyuda.setText(listo ? " "
-                : "Para capturar precio y kilos, primero pon nombre y teléfono, y elige producto y planta.");
-    }
-
-    private void autocompletarTelefono() {
-        String nombre = normalizarNombre(txtNombre.getText());
-        String paterno = normalizarNombre(txtApellidoPaterno.getText());
-        String materno = normalizarNombre(txtApellidoMaterno.getText());
-        if (nombre.isEmpty() || paterno.isEmpty()) {
-            return;
-        }
-        Cliente cliente = buscarCliente(nombre, paterno, materno);
-        if (cliente != null && txtTelefono.getText().isBlank()) {
-            txtTelefono.setText(cliente.telefono());
-        }
+                : "Escribe el nombre, elige un cliente sugerido o completa sus datos; luego elige producto y planta.");
     }
 
     private BigDecimal leerDecimal(JTextField campo) {
@@ -304,7 +445,9 @@ public class PanelNuevaVenta extends JPanel {
             return;
         }
 
-        Cliente cliente = buscarCliente(nombre, apellidoPaterno, apellidoMaterno);
+        Cliente cliente = clienteSeleccionado != null
+                ? clienteSeleccionado
+                : buscarCliente(nombre, apellidoPaterno, apellidoMaterno);
         if (cliente == null) {
             cliente = new Cliente(nombre, apellidoPaterno, apellidoMaterno);
             clientes.add(cliente);
@@ -353,6 +496,8 @@ public class PanelNuevaVenta extends JPanel {
     }
 
     private void limpiarCampos() {
+        clienteSeleccionado = null;
+        establecerIdentidadEditable(true);
         txtNombre.setText("");
         txtApellidoPaterno.setText("");
         txtApellidoMaterno.setText("");
