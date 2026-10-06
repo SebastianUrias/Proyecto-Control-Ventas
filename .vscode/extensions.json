@@ -1,0 +1,27 @@
+{
+    "recommendations": [
+        "christian-kohler.path-intellisense",
+        "eamodio.gitlens",
+        "eliverlara.andromeda",
+        "esbenp.prettier-vscode",
+        "github.vscode-github-actions",
+        "github.vscode-pull-request-github",
+        "istareatscreens.masm-runner",
+        "ms-dotnettools.vscode-dotnet-runtime",
+        "ms-mssql.data-workspace-vscode",
+        "ms-mssql.mssql",
+        "ms-mssql.sql-bindings-vscode",
+        "ms-mssql.sql-database-projects-vscode",
+        "oracle.oracle-java",
+        "pkief.material-icon-theme",
+        "redhat.java",
+        "unthrottled.doki-theme",
+        "vscjava.vscode-gradle",
+        "vscjava.vscode-java-debug",
+        "vscjava.vscode-java-dependency",
+        "vscjava.vscode-java-pack",
+        "vscjava.vscode-java-test",
+        "vscjava.vscode-maven",
+        "usernamehw.errorlens"
+    ]
+}
