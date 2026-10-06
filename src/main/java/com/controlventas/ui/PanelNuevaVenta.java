@@ -1,7 +1,6 @@
 package com.controlventas.ui;
 
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -45,6 +44,7 @@ public class PanelNuevaVenta extends JPanel {
 
         setLayout(new GridBagLayout());
         setBorder(BorderFactory.createEmptyBorder(24, 40, 24, 40));
+
         GridBagConstraints g = new GridBagConstraints();
         g.insets = new Insets(10, 12, 10, 12);
         g.anchor = GridBagConstraints.WEST;
@@ -54,10 +54,7 @@ public class PanelNuevaVenta extends JPanel {
         fila(g, 1, "Apellido paterno:", txtApellidoPaterno);
         fila(g, 2, "Apellido materno:", txtApellidoMaterno);
         fila(g, 3, "Precio por tonelada:", txtPrecio);
-
-        JPanel campoKilos = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        campoKilos.add(txtKilos);
-        fila(g, 4, "Kilos vendidos:", campoKilos);
+        fila(g, 4, "Kilos vendidos:", txtKilos);
 
         lblTotal.setFont(Estilo.TOTAL);
         fila(g, 5, "Total:", lblTotal);
@@ -73,9 +70,20 @@ public class PanelNuevaVenta extends JPanel {
         add(btnGuardar, g);
 
         DocumentListener listener = new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { recalcular(); }
-            @Override public void removeUpdate(DocumentEvent e) { recalcular(); }
-            @Override public void changedUpdate(DocumentEvent e) { recalcular(); }
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                recalcular();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                recalcular();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                recalcular();
+            }
         };
         txtPrecio.getDocument().addDocumentListener(listener);
         txtKilos.getDocument().addDocumentListener(listener);
@@ -88,10 +96,14 @@ public class PanelNuevaVenta extends JPanel {
         g.weightx = 0;
         g.fill = GridBagConstraints.HORIZONTAL;
         add(new JLabel(texto), g);
+
         g.gridx = 1;
         g.weightx = 1;
+        g.fill = GridBagConstraints.NONE;
+        g.anchor = GridBagConstraints.WEST;
         add(campo, g);
     }
+
     private BigDecimal leerDecimal(JTextField campo) {
         try {
             String texto = campo.getText().trim().replace(',', '.');
@@ -139,6 +151,7 @@ public class PanelNuevaVenta extends JPanel {
             cliente = new Cliente(nombre, apellidoPaterno, apellidoMaterno);
             clientes.add(cliente);
         }
+
         alGuardar.accept(new Venta(LocalDate.now(), cliente, precio, kilos));
         JOptionPane.showMessageDialog(this, "Venta guardada para " + cliente + ".");
         limpiarCampos();
@@ -159,10 +172,15 @@ public class PanelNuevaVenta extends JPanel {
 
     private String normalizarNombre(String texto) {
         String limpio = texto.trim().replaceAll("\\s+", " ").toLowerCase(LOCALE_MX);
-        if (limpio.isEmpty()) return "";
+        if (limpio.isEmpty()) {
+            return "";
+        }
+
         StringBuilder resultado = new StringBuilder();
         for (String palabra : limpio.split(" ")) {
-            if (!resultado.isEmpty()) resultado.append(' ');
+            if (!resultado.isEmpty()) {
+                resultado.append(' ');
+            }
             resultado.append(palabra.substring(0, 1).toUpperCase(LOCALE_MX))
                     .append(palabra.substring(1));
         }
@@ -189,3 +207,4 @@ public class PanelNuevaVenta extends JPanel {
         campo.requestFocusInWindow();
     }
 }
+
