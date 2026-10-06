@@ -16,7 +16,7 @@ public class Estilo {
                  | IllegalAccessException | UnsupportedLookAndFeelException e) {
             throw new IllegalStateException("No se pudo aplicar el estilo del sistema.", e);
         }
-        for (String k : new String[]{"Label.font", "TextField.font", "Button.font",
+        for (String k : new String[]{"Label.font", "TextField.font", "ComboBox.font", "Button.font",
                 "TabbedPane.font", "Table.font", "TableHeader.font",
                 "OptionPane.messageFont", "OptionPane.buttonFont"}) {
             UIManager.put(k, NORMAL);

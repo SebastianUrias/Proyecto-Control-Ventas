@@ -34,7 +34,7 @@ public class PanelConsultar extends JPanel {
     private final JTextField txtApellidoPaterno = new JTextField(14);
     private final JTextField txtApellidoMaterno = new JTextField(14);
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new Object[]{"Fecha", "Cliente", "Precio/ton", "Kilos", "Total"}, 0) {
+            new Object[]{"Fecha", "Cliente", "Producto", "Planta", "Precio/ton", "Kilos", "Total"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JLabel lblResumen = new JLabel("No se encontraron ventas.");
@@ -120,6 +120,8 @@ public class PanelConsultar extends JPanel {
             modelo.addRow(new Object[]{
                     FECHA.format(venta.fecha()),
                     venta.cliente().toString(),
+                    venta.producto().toString(),
+                    venta.planta().toString(),
                     MONEDA.format(venta.precioTonelada()),
                     NUMERO.format(venta.kilos()),
                     MONEDA.format(venta.total())

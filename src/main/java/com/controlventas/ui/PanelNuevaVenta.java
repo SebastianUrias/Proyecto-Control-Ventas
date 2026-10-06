@@ -1,6 +1,10 @@
 package com.controlventas.ui;
 
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -13,16 +17,22 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 import com.controlventas.model.Cliente;
+import com.controlventas.model.Planta;
+import com.controlventas.model.Producto;
 import com.controlventas.model.Venta;
 
 public class PanelNuevaVenta extends JPanel {
@@ -31,9 +41,14 @@ public class PanelNuevaVenta extends JPanel {
 
     private final List<Cliente> clientes;
     private final Consumer<Venta> alGuardar;
+    private final JPanel contenido = new JPanel(new GridBagLayout());
     private final JTextField txtNombre = new JTextField(18);
     private final JTextField txtApellidoPaterno = new JTextField(18);
     private final JTextField txtApellidoMaterno = new JTextField(18);
+    private final JTextField txtTelefono = new JTextField(18);
+    private final JComboBox<Producto> cmbProducto = new JComboBox<>();
+    private final JComboBox<Planta> cmbPlanta = new JComboBox<>();
+    private final JLabel lblAyuda = new JLabel(" ");
     private final JTextField txtPrecio = new JTextField(18);
     private final JTextField txtKilos = new JTextField(18);
     private final JLabel lblTotal = new JLabel(MONEDA.format(BigDecimal.ZERO));
@@ -42,51 +57,82 @@ public class PanelNuevaVenta extends JPanel {
         this.clientes = clientes;
         this.alGuardar = alGuardar;
 
-        setLayout(new GridBagLayout());
-        setBorder(BorderFactory.createEmptyBorder(24, 40, 24, 40));
+        for (Producto producto : Producto.values()) {
+            cmbProducto.addItem(producto);
+        }
+        for (Planta planta : Planta.values()) {
+            cmbPlanta.addItem(planta);
+        }
+        cmbProducto.setSelectedIndex(-1);
+        cmbPlanta.setSelectedIndex(-1);
+        conTextoGuia(cmbProducto, "Elige un producto");
+        conTextoGuia(cmbPlanta, "Elige una planta");
+        cmbProducto.setPreferredSize(cmbPlanta.getPreferredSize());
+
+        lblAyuda.setFont(Estilo.NORMAL.deriveFont(Font.ITALIC, 16f));
+        lblAyuda.setForeground(new Color(140, 80, 0));
+
+        setLayout(new BorderLayout());
+        contenido.setBorder(BorderFactory.createEmptyBorder(24, 40, 24, 40));
+        JScrollPane scroll = new JScrollPane(contenido);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(24);
+        add(scroll, BorderLayout.CENTER);
 
         GridBagConstraints g = new GridBagConstraints();
         g.insets = new Insets(10, 12, 10, 12);
         g.anchor = GridBagConstraints.WEST;
         g.fill = GridBagConstraints.HORIZONTAL;
 
-        fila(g, 0, "Nombre:", txtNombre);
-        fila(g, 1, "Apellido paterno:", txtApellidoPaterno);
-        fila(g, 2, "Apellido materno:", txtApellidoMaterno);
-        fila(g, 3, "Precio por tonelada:", txtPrecio);
-        fila(g, 4, "Kilos vendidos:", txtKilos);
+        fila(g, 0, "Teléfono:", txtTelefono);
+        fila(g, 1, "Nombre:", txtNombre);
+        fila(g, 2, "Apellido paterno:", txtApellidoPaterno);
+        fila(g, 3, "Apellido materno:", txtApellidoMaterno);
+        fila(g, 4, "Producto:", cmbProducto);
+        fila(g, 5, "Planta:", cmbPlanta);
+
+        GridBagConstraints ayuda = new GridBagConstraints();
+        ayuda.gridx = 0;
+        ayuda.gridy = 6;
+        ayuda.gridwidth = 2;
+        ayuda.anchor = GridBagConstraints.WEST;
+        ayuda.insets = new Insets(0, 12, 10, 12);
+        contenido.add(lblAyuda, ayuda);
+
+        fila(g, 7, "Precio por tonelada:", txtPrecio);
+        fila(g, 8, "Kilos vendidos:", txtKilos);
 
         lblTotal.setFont(Estilo.TOTAL);
-        fila(g, 5, "Total:", lblTotal);
+        fila(g, 9, "Total:", lblTotal);
 
         JButton btnGuardar = new JButton("Guardar venta");
         btnGuardar.setPreferredSize(new Dimension(260, 60));
         btnGuardar.addActionListener(e -> guardar());
         g.gridx = 1;
-        g.gridy = 6;
+        g.gridy = 10;
         g.weightx = 1;
         g.fill = GridBagConstraints.NONE;
         g.anchor = GridBagConstraints.WEST;
-        add(btnGuardar, g);
+        contenido.add(btnGuardar, g);
 
-        DocumentListener listener = new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                recalcular();
-            }
+        DocumentListener calcular = escuchar(this::recalcular);
+        txtPrecio.getDocument().addDocumentListener(calcular);
+        txtKilos.getDocument().addDocumentListener(calcular);
 
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                recalcular();
-            }
+        // precio y kilos se habilitan solo con nombre, teléfono, producto y planta
+        DocumentListener estado = escuchar(this::actualizarEstado);
+        txtNombre.getDocument().addDocumentListener(estado);
+        txtTelefono.getDocument().addDocumentListener(estado);
+        cmbProducto.addActionListener(e -> actualizarEstado());
+        cmbPlanta.addActionListener(e -> actualizarEstado());
 
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                recalcular();
-            }
-        };
-        txtPrecio.getDocument().addDocumentListener(listener);
-        txtKilos.getDocument().addDocumentListener(listener);
+        // si el cliente ya existe, se rellena su teléfono
+        DocumentListener autocompletar = escuchar(this::autocompletarTelefono);
+        txtNombre.getDocument().addDocumentListener(autocompletar);
+        txtApellidoPaterno.getDocument().addDocumentListener(autocompletar);
+        txtApellidoMaterno.getDocument().addDocumentListener(autocompletar);
+
+        actualizarEstado();
     }
 
     private void fila(GridBagConstraints g, int y, String texto, JComponent campo) {
@@ -95,13 +141,71 @@ public class PanelNuevaVenta extends JPanel {
         g.gridx = 0;
         g.weightx = 0;
         g.fill = GridBagConstraints.HORIZONTAL;
-        add(new JLabel(texto), g);
+        contenido.add(new JLabel(texto), g);
 
         g.gridx = 1;
         g.weightx = 1;
-        g.fill = GridBagConstraints.NONE;
+        g.fill = GridBagConstraints.HORIZONTAL;
         g.anchor = GridBagConstraints.WEST;
-        add(campo, g);
+        contenido.add(campo, g);
+    }
+
+    private static DocumentListener escuchar(Runnable accion) {
+        return new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                accion.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                accion.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                accion.run();
+            }
+        };
+    }
+
+    // muestra un texto guía mientras no se haya elegido nada
+    private static <T> void conTextoGuia(JComboBox<T> combo, String texto) {
+        combo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> lista, Object valor, int indice,
+                                                          boolean seleccionado, boolean enfocado) {
+                super.getListCellRendererComponent(lista, valor, indice, seleccionado, enfocado);
+                if (valor == null) {
+                    setText(texto);
+                }
+                return this;
+            }
+        });
+    }
+
+    private void actualizarEstado() {
+        boolean listo = !txtNombre.getText().isBlank()
+                && !txtTelefono.getText().isBlank()
+                && cmbProducto.getSelectedItem() != null
+                && cmbPlanta.getSelectedItem() != null;
+        txtPrecio.setEnabled(listo);
+        txtKilos.setEnabled(listo);
+        lblAyuda.setText(listo ? " "
+                : "Para capturar precio y kilos, primero pon nombre y teléfono, y elige producto y planta.");
+    }
+
+    private void autocompletarTelefono() {
+        String nombre = normalizarNombre(txtNombre.getText());
+        String paterno = normalizarNombre(txtApellidoPaterno.getText());
+        String materno = normalizarNombre(txtApellidoMaterno.getText());
+        if (nombre.isEmpty() || paterno.isEmpty()) {
+            return;
+        }
+        Cliente cliente = buscarCliente(nombre, paterno, materno);
+        if (cliente != null && txtTelefono.getText().isBlank()) {
+            txtTelefono.setText(cliente.telefono());
+        }
     }
 
     private BigDecimal leerDecimal(JTextField campo) {
@@ -126,6 +230,9 @@ public class PanelNuevaVenta extends JPanel {
         String nombre = normalizarNombre(txtNombre.getText());
         String apellidoPaterno = normalizarNombre(txtApellidoPaterno.getText());
         String apellidoMaterno = normalizarNombre(txtApellidoMaterno.getText());
+        String telefono = txtTelefono.getText().trim().replaceAll("\\s+", " ");
+        Producto producto = (Producto) cmbProducto.getSelectedItem();
+        Planta planta = (Planta) cmbPlanta.getSelectedItem();
         BigDecimal precio = leerDecimal(txtPrecio);
         BigDecimal kilos = leerDecimal(txtKilos);
 
@@ -135,6 +242,20 @@ public class PanelNuevaVenta extends JPanel {
         }
         if (apellidoPaterno.isEmpty()) {
             aviso("Escribe el apellido paterno del cliente.", txtApellidoPaterno);
+            return;
+        }
+        if (telefono.isEmpty()) {
+            aviso("Escribe el teléfono del cliente.", txtTelefono);
+            return;
+        }
+        if (producto == null) {
+            aviso("Elige el producto.", null);
+            cmbProducto.requestFocusInWindow();
+            return;
+        }
+        if (planta == null) {
+            aviso("Elige la planta.", null);
+            cmbPlanta.requestFocusInWindow();
             return;
         }
         if (precio == null || precio.signum() <= 0) {
@@ -151,8 +272,9 @@ public class PanelNuevaVenta extends JPanel {
             cliente = new Cliente(nombre, apellidoPaterno, apellidoMaterno);
             clientes.add(cliente);
         }
+        cliente.setTelefono(telefono);
 
-        alGuardar.accept(new Venta(LocalDate.now(), cliente, precio, kilos));
+        alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio, kilos));
         JOptionPane.showMessageDialog(this, "Venta guardada para " + cliente + ".");
         limpiarCampos();
         txtNombre.requestFocusInWindow();
@@ -197,14 +319,19 @@ public class PanelNuevaVenta extends JPanel {
         txtNombre.setText("");
         txtApellidoPaterno.setText("");
         txtApellidoMaterno.setText("");
+        txtTelefono.setText("");
+        cmbProducto.setSelectedIndex(-1);
+        cmbPlanta.setSelectedIndex(-1);
         txtPrecio.setText("");
         txtKilos.setText("");
         recalcular();
+        actualizarEstado();
     }
 
     private void aviso(String mensaje, JTextField campo) {
         JOptionPane.showMessageDialog(this, mensaje, "Falta información", JOptionPane.WARNING_MESSAGE);
-        campo.requestFocusInWindow();
+        if (campo != null) {
+            campo.requestFocusInWindow();
+        }
     }
 }
-
