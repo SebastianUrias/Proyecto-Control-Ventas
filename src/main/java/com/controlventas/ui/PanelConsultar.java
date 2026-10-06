@@ -23,6 +23,7 @@ import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
 import com.controlventas.model.Cliente;
+import com.controlventas.model.Pago;
 import com.controlventas.model.Venta;
 
 public class PanelConsultar extends JPanel {
@@ -34,7 +35,7 @@ public class PanelConsultar extends JPanel {
     private final JTextField txtApellidoPaterno = new JTextField(14);
     private final JTextField txtApellidoMaterno = new JTextField(14);
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new Object[]{"Fecha", "Cliente", "Producto", "Planta", "Precio/ton", "Kilos", "Total"}, 0) {
+            new Object[]{"Fecha", "Cliente", "Producto", "Planta", "Precio/ton", "Kilos", "Total", "Pagos"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JLabel lblResumen = new JLabel("No se encontraron ventas.");
@@ -124,7 +125,8 @@ public class PanelConsultar extends JPanel {
                     venta.planta().toString(),
                     MONEDA.format(venta.precioTonelada()),
                     NUMERO.format(venta.kilos()),
-                    MONEDA.format(venta.total())
+                    MONEDA.format(venta.total()),
+                    resumenPagos(venta)
             });
             kilosTotales = kilosTotales.add(venta.kilos());
             total = total.add(venta.total());
@@ -137,6 +139,12 @@ public class PanelConsultar extends JPanel {
             lblResumen.setText(cantidad + " — " + NUMERO.format(kilosTotales)
                     + " kg — Total: " + MONEDA.format(total));
         }
+    }
+
+    private String resumenPagos(Venta venta) {
+        return venta.pagos().stream()
+                .map(pago -> pago.tipo() + ": " + MONEDA.format(pago.monto()))
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private void limpiar() {

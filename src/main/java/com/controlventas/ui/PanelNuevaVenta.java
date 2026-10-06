@@ -9,9 +9,11 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -41,8 +43,10 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 
 import com.controlventas.model.Cliente;
+import com.controlventas.model.Pago;
 import com.controlventas.model.Planta;
 import com.controlventas.model.Producto;
+import com.controlventas.model.TipoPago;
 import com.controlventas.model.Venta;
 
 public class PanelNuevaVenta extends JPanel {
@@ -51,6 +55,7 @@ public class PanelNuevaVenta extends JPanel {
     private static final Pattern FORMATO_NOMBRE = Pattern.compile("[\\p{L}\\p{M} '\\u2019-]*");
     private static final Pattern FORMATO_TELEFONO = Pattern.compile("[0-9]{0,10}");
     private static final Pattern FORMATO_NUMERO = Pattern.compile("[0-9]*([.,][0-9]*)?");
+    private static final Pattern FORMATO_MONTO = Pattern.compile("[0-9]*([.,][0-9]{0,2})?");
 
     private final List<Cliente> clientes;
     private final Consumer<Venta> alGuardar;
@@ -69,6 +74,16 @@ public class PanelNuevaVenta extends JPanel {
     private final JTextField txtPrecio = new JTextField(18);
     private final JTextField txtKilos = new JTextField(18);
     private final JLabel lblTotal = new JLabel(MONEDA.format(BigDecimal.ZERO));
+    private final JComboBox<TipoPago> cmbTipoPago = new JComboBox<>(TipoPago.values());
+    private final JTextField txtMontoPago = new JTextField(12);
+    private final DefaultListModel<Pago> modeloPagos = new DefaultListModel<>();
+    private final JList<Pago> listaPagos = new JList<>(modeloPagos);
+    private final JLabel lblSaldo = new JLabel("Completa precio y kilos para registrar pagos.");
+    private final JButton btnAgregarPago = new JButton("Agregar pago");
+    private final JButton btnQuitarPago = new JButton("Quitar pago");
+    private final JButton btnGuardar = new JButton("Guardar venta");
+    private BigDecimal totalActual = BigDecimal.ZERO;
+    private boolean totalCalculado;
     private boolean seleccionandoCliente;
     private Cliente clienteSeleccionado;
 
@@ -82,6 +97,7 @@ public class PanelNuevaVenta extends JPanel {
         aplicarFiltro(txtTelefono, FORMATO_TELEFONO);
         aplicarFiltro(txtPrecio, FORMATO_NUMERO);
         aplicarFiltro(txtKilos, FORMATO_NUMERO);
+        aplicarFiltro(txtMontoPago, FORMATO_MONTO);
         configurarSugerencias();
 
         for (Producto producto : Producto.values()) {
@@ -105,6 +121,7 @@ public class PanelNuevaVenta extends JPanel {
         scroll.setBorder(null);
         scroll.getVerticalScrollBar().setUnitIncrement(24);
         add(scroll, BorderLayout.CENTER);
+        add(crearPanelPagos(), BorderLayout.EAST);
 
         GridBagConstraints g = new GridBagConstraints();
         g.insets = new Insets(10, 12, 10, 12);
@@ -140,7 +157,6 @@ public class PanelNuevaVenta extends JPanel {
         lblTotal.setFont(Estilo.TOTAL);
         fila(g, 9, "Total:", lblTotal);
 
-        JButton btnGuardar = new JButton("Guardar venta");
         btnGuardar.setPreferredSize(new Dimension(260, 60));
         btnGuardar.addActionListener(e -> guardar());
         g.gridx = 1;
@@ -153,6 +169,9 @@ public class PanelNuevaVenta extends JPanel {
         DocumentListener calcular = escuchar(this::recalcular);
         txtPrecio.getDocument().addDocumentListener(calcular);
         txtKilos.getDocument().addDocumentListener(calcular);
+        btnAgregarPago.addActionListener(e -> agregarPago());
+        btnQuitarPago.addActionListener(e -> quitarPago());
+        listaPagos.addListSelectionListener(e -> actualizarEstadoPagos());
 
         // precio y kilos se habilitan solo con nombre, teléfono, producto y planta
         DocumentListener estado = escuchar(this::actualizarEstado);
@@ -179,6 +198,59 @@ public class PanelNuevaVenta extends JPanel {
         g.fill = GridBagConstraints.NONE;
         g.anchor = GridBagConstraints.WEST;
         contenido.add(campo, g);
+    }
+
+    private JPanel crearPanelPagos() {
+        JPanel panel = new JPanel(new BorderLayout(8, 12));
+        panel.setBorder(BorderFactory.createTitledBorder("Pagos"));
+        panel.setPreferredSize(new Dimension(360, 420));
+
+        JPanel captura = new JPanel(new GridBagLayout());
+        GridBagConstraints g = new GridBagConstraints();
+        g.insets = new Insets(5, 4, 5, 4);
+        g.anchor = GridBagConstraints.WEST;
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.gridx = 0;
+        g.gridy = 0;
+        captura.add(new JLabel("Tipo:"), g);
+        g.gridx = 1;
+        g.weightx = 1;
+        captura.add(cmbTipoPago, g);
+        g.gridx = 0;
+        g.gridy = 1;
+        g.weightx = 0;
+        captura.add(new JLabel("Monto:"), g);
+        g.gridx = 1;
+        g.weightx = 1;
+        captura.add(txtMontoPago, g);
+        g.gridx = 0;
+        g.gridy = 2;
+        g.gridwidth = 2;
+        g.weightx = 1;
+        captura.add(btnAgregarPago, g);
+        panel.add(captura, BorderLayout.NORTH);
+
+        listaPagos.setFont(Estilo.NORMAL);
+        listaPagos.setCellRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> lista, Object valor, int indice,
+                                                          boolean seleccionado, boolean enfocado) {
+                super.getListCellRendererComponent(lista, valor, indice, seleccionado, enfocado);
+                if (valor instanceof Pago pago) {
+                    setText(pago.tipo() + " — " + MONEDA.format(pago.monto()));
+                }
+                return this;
+            }
+        });
+        JScrollPane pagosScroll = new JScrollPane(listaPagos);
+        pagosScroll.setPreferredSize(new Dimension(330, 220));
+        panel.add(pagosScroll, BorderLayout.CENTER);
+
+        JPanel resumen = new JPanel(new BorderLayout(8, 8));
+        resumen.add(lblSaldo, BorderLayout.CENTER);
+        resumen.add(btnQuitarPago, BorderLayout.SOUTH);
+        panel.add(resumen, BorderLayout.SOUTH);
+        return panel;
     }
 
     private static void aplicarFiltro(JTextField campo, Pattern formato) {
@@ -323,13 +395,24 @@ public class PanelNuevaVenta extends JPanel {
     }
 
     private void cambiarClienteSeleccionado() {
+        if (!modeloPagos.isEmpty()) {
+            int respuesta = JOptionPane.showConfirmDialog(this,
+                    "Al cambiar de cliente se quitarán los pagos capturados. ¿Deseas continuar?",
+                    "Cambiar cliente", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (respuesta != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
         clienteSeleccionado = null;
         establecerIdentidadEditable(true);
         txtNombre.setText("");
         txtApellidoPaterno.setText("");
         txtApellidoMaterno.setText("");
         txtTelefono.setText("");
+        modeloPagos.clear();
+        txtMontoPago.setText("");
         actualizarEstado();
+        actualizarEstadoPagos();
         txtNombre.requestFocusInWindow();
     }
 
@@ -384,6 +467,7 @@ public class PanelNuevaVenta extends JPanel {
         txtKilos.setEnabled(listo);
         lblAyuda.setText(listo ? " "
                 : "Escribe el nombre, elige un cliente sugerido o completa sus datos; luego elige producto y planta.");
+        actualizarEstadoPagos();
     }
 
     private BigDecimal leerDecimal(JTextField campo) {
@@ -398,10 +482,90 @@ public class PanelNuevaVenta extends JPanel {
     private void recalcular() {
         BigDecimal precio = leerDecimal(txtPrecio);
         BigDecimal kilos = leerDecimal(txtKilos);
-        BigDecimal total = precio != null && kilos != null && precio.signum() > 0 && kilos.signum() > 0
-                ? Venta.calcularTotal(precio, kilos)
-                : BigDecimal.ZERO;
-        lblTotal.setText(MONEDA.format(total));
+        boolean entradasValidas = precio != null && kilos != null
+                && precio.signum() > 0 && kilos.signum() > 0;
+        totalActual = entradasValidas ? Venta.calcularTotal(precio, kilos) : BigDecimal.ZERO;
+        totalCalculado = totalActual.signum() > 0;
+        lblTotal.setText(MONEDA.format(totalActual));
+        actualizarEstadoPagos();
+    }
+
+    private void actualizarEstadoPagos() {
+        BigDecimal pagado = totalPagado();
+        BigDecimal saldo = totalActual.subtract(pagado);
+        boolean puedeAgregarPago = totalCalculado && saldo.signum() > 0;
+        cmbTipoPago.setEnabled(totalCalculado);
+        txtMontoPago.setEnabled(totalCalculado);
+        btnAgregarPago.setEnabled(puedeAgregarPago);
+        btnQuitarPago.setEnabled(listaPagos.getSelectedIndex() >= 0);
+
+        if (!totalCalculado) {
+            lblSaldo.setText("Completa precio y kilos para registrar pagos.");
+        } else if (saldo.signum() < 0) {
+            lblSaldo.setText("Pagos exceden el total por " + MONEDA.format(saldo.negate()));
+        } else if (saldo.signum() == 0) {
+            lblSaldo.setText("Pagado: " + MONEDA.format(totalActual));
+        } else {
+            lblSaldo.setText("Falta pagar: " + MONEDA.format(saldo));
+        }
+
+        btnGuardar.setEnabled(datosVentaCompletos()
+                && totalCalculado
+                && pagado.compareTo(totalActual) == 0);
+    }
+
+    private boolean datosVentaCompletos() {
+        BigDecimal precio = leerDecimal(txtPrecio);
+        BigDecimal kilos = leerDecimal(txtKilos);
+        return !txtNombre.getText().isBlank()
+                && !txtApellidoPaterno.getText().isBlank()
+                && txtTelefono.getText().matches("[0-9]{10}")
+                && cmbProducto.getSelectedItem() != null
+                && cmbPlanta.getSelectedItem() != null
+                && precio != null && precio.signum() > 0
+                && kilos != null && kilos.signum() > 0;
+    }
+
+    private BigDecimal totalPagado() {
+        BigDecimal total = BigDecimal.ZERO;
+        for (int i = 0; i < modeloPagos.size(); i++) {
+            total = total.add(modeloPagos.get(i).monto());
+        }
+        return total;
+    }
+
+    private void agregarPago() {
+        if (!totalCalculado) {
+            return;
+        }
+        BigDecimal monto = leerDecimal(txtMontoPago);
+        if (monto == null || monto.signum() <= 0) {
+            JOptionPane.showMessageDialog(this, "Escribe un monto mayor a cero.",
+                    "Monto inválido", JOptionPane.WARNING_MESSAGE);
+            txtMontoPago.requestFocusInWindow();
+            return;
+        }
+        monto = monto.setScale(2, RoundingMode.UNNECESSARY);
+        BigDecimal saldo = totalActual.subtract(totalPagado());
+        if (monto.compareTo(saldo) > 0) {
+            JOptionPane.showMessageDialog(this,
+                    "El monto supera el saldo pendiente de " + MONEDA.format(saldo) + ".",
+                    "Monto excedido", JOptionPane.WARNING_MESSAGE);
+            txtMontoPago.requestFocusInWindow();
+            return;
+        }
+
+        modeloPagos.addElement(new Pago((TipoPago) cmbTipoPago.getSelectedItem(), monto));
+        txtMontoPago.setText("");
+        actualizarEstadoPagos();
+    }
+
+    private void quitarPago() {
+        int seleccionado = listaPagos.getSelectedIndex();
+        if (seleccionado >= 0) {
+            modeloPagos.remove(seleccionado);
+            actualizarEstadoPagos();
+        }
     }
 
     private void guardar() {
@@ -444,6 +608,17 @@ public class PanelNuevaVenta extends JPanel {
             aviso("Escribe una cantidad de kilos válida y mayor a 0.", txtKilos);
             return;
         }
+        BigDecimal montoPagado = totalPagado();
+        BigDecimal saldoPendiente = Venta.calcularTotal(precio, kilos).subtract(montoPagado);
+        if (saldoPendiente.signum() != 0) {
+            JOptionPane.showMessageDialog(this,
+                    saldoPendiente.signum() > 0
+                            ? "No se puede guardar: falta pagar " + MONEDA.format(saldoPendiente) + "."
+                            : "No se puede guardar: los pagos exceden el total por "
+                                    + MONEDA.format(saldoPendiente.negate()) + ".",
+                    "Pago incompleto", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
 
         Cliente cliente = clienteSeleccionado != null
                 ? clienteSeleccionado
@@ -454,7 +629,7 @@ public class PanelNuevaVenta extends JPanel {
         }
         cliente.setTelefono(telefono);
 
-        alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio, kilos));
+        alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio, kilos, listaDePagos()));
         JOptionPane.showMessageDialog(this, "Venta guardada para " + cliente + ".");
         limpiarCampos();
         txtNombre.requestFocusInWindow();
@@ -506,8 +681,18 @@ public class PanelNuevaVenta extends JPanel {
         cmbPlanta.setSelectedIndex(-1);
         txtPrecio.setText("");
         txtKilos.setText("");
+        txtMontoPago.setText("");
+        modeloPagos.clear();
         recalcular();
         actualizarEstado();
+    }
+
+    private List<Pago> listaDePagos() {
+        List<Pago> pagos = new ArrayList<>(modeloPagos.size());
+        for (int i = 0; i < modeloPagos.size(); i++) {
+            pagos.add(modeloPagos.get(i));
+        }
+        return pagos;
     }
 
     private void aviso(String mensaje, JTextField campo) {

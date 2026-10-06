@@ -1,9 +1,12 @@
 com\controlventas\Main.class
 com\controlventas\model\Cliente.class
+com\controlventas\model\TipoPago.class
 com\controlventas\ui\PanelNuevaVenta$1.class
+com\controlventas\ui\PanelNuevaVenta$10.class
 com\controlventas\ui\PanelNuevaVenta.class
 com\controlventas\ui\Estilo.class
 com\controlventas\ui\PanelConsultar$1.class
 com\controlventas\ui\PanelConsultar.class
 com\controlventas\model\Venta.class
+com\controlventas\model\Pago.class
 com\controlventas\ui\VentanaPrincipal.class
