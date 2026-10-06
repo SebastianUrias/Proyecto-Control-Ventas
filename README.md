@@ -5,7 +5,7 @@ Los datos se conservan en memoria mientras la aplicación está abierta.
 
 ## Ejecutar
 
-Requiere JDK 17 o posterior y Maven:
+Requiere JDK 25 o posterior y Maven:
 
 ```sh
 mvn clean compile exec:java
