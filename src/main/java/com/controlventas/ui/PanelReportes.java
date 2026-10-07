@@ -1,0 +1,218 @@
+package com.controlventas.ui;
+
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.table.DefaultTableModel;
+
+import com.controlventas.model.Cliente;
+import com.controlventas.model.Planta;
+import com.controlventas.model.Producto;
+import com.controlventas.model.Venta;
+
+public class PanelReportes extends JPanel {
+    private static final Locale LOCALE_MX = Locale.forLanguageTag("es-MX");
+    private static final NumberFormat MONEDA = NumberFormat.getCurrencyInstance(LOCALE_MX);
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final String TODOS = "Todos";
+    private static final String[] PERIODOS = {"Últimos 15 días", "Últimos 30 días", "Año actual", "Todas"};
+    private static final String[] TIPOS_FILTRO = {"Todas las ventas", "Por planta", "Por producto", "Por cliente"};
+
+    private final List<Venta> ventas;
+    private final JComboBox<String> cmbPeriodo = new JComboBox<>(PERIODOS);
+    private final JComboBox<String> cmbTipoFiltro = new JComboBox<>(TIPOS_FILTRO);
+    private final JComboBox<Object> cmbValorFiltro = new JComboBox<>();
+    private final DefaultTableModel modelo = new DefaultTableModel(
+            new Object[]{"Fecha", "Cliente", "Teléfono", "Planta", "Producto", "Total vendido", "Pagado"}, 0) {
+        @Override public boolean isCellEditable(int row, int column) { return false; }
+    };
+    private final JTable tabla = new JTable(modelo);
+    private final JLabel lblResumen = new JLabel("No hay ventas para mostrar.");
+    private List<Venta> resultados = List.of();
+
+    public PanelReportes(List<Venta> ventas) {
+        this.ventas = ventas;
+        setLayout(new BorderLayout(16, 16));
+        setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+
+        JPanel filtros = new JPanel(new GridLayout(2, 1, 8, 8));
+        JPanel periodo = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 4));
+        periodo.add(new JLabel("Periodo:"));
+        periodo.add(cmbPeriodo);
+        periodo.add(new JLabel("Tipo de reporte:"));
+        periodo.add(cmbTipoFiltro);
+        JPanel seleccion = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 4));
+        seleccion.add(new JLabel("Valor:"));
+        seleccion.add(cmbValorFiltro);
+        JButton btnActualizar = new JButton("Actualizar");
+        JButton btnPdf = new JButton("Exportar PDF");
+        seleccion.add(btnActualizar);
+        seleccion.add(btnPdf);
+        filtros.add(periodo);
+        filtros.add(seleccion);
+        add(filtros, BorderLayout.NORTH);
+
+        tabla.setRowHeight(34);
+        tabla.setFillsViewportHeight(true);
+        tabla.setAutoCreateRowSorter(true);
+        add(new JScrollPane(tabla), BorderLayout.CENTER);
+
+        JPanel pie = new JPanel(new BorderLayout());
+        lblResumen.setFont(Estilo.TOTAL.deriveFont(24f));
+        pie.add(lblResumen, BorderLayout.CENTER);
+        add(pie, BorderLayout.SOUTH);
+
+        cmbTipoFiltro.addActionListener(e -> {
+            actualizarValoresFiltro();
+            actualizarReporte();
+        });
+        cmbPeriodo.addActionListener(e -> actualizarReporte());
+        cmbValorFiltro.addActionListener(e -> actualizarReporte());
+        btnActualizar.addActionListener(e -> {
+            actualizarValoresFiltro();
+            actualizarReporte();
+        });
+        btnPdf.addActionListener(e -> exportarPdf());
+        actualizarValoresFiltro();
+        actualizarReporte();
+    }
+
+    private void actualizarValoresFiltro() {
+        Object seleccionado = cmbValorFiltro.getSelectedItem();
+        String tipo = (String) cmbTipoFiltro.getSelectedItem();
+        cmbValorFiltro.removeAllItems();
+        cmbValorFiltro.addItem(TODOS);
+        if ("Por planta".equals(tipo)) {
+            for (Planta planta : Planta.values()) {
+                cmbValorFiltro.addItem(planta);
+            }
+        } else if ("Por producto".equals(tipo)) {
+            for (Producto producto : Producto.values()) {
+                cmbValorFiltro.addItem(producto);
+            }
+        } else if ("Por cliente".equals(tipo)) {
+            Map<Cliente, Cliente> clientes = new LinkedHashMap<>();
+            ventas.forEach(venta -> clientes.putIfAbsent(venta.cliente(), venta.cliente()));
+            clientes.values().stream().sorted(Comparator.comparing(Cliente::toString))
+                    .forEach(cmbValorFiltro::addItem);
+        }
+        if (seleccionado != null) {
+            for (int i = 0; i < cmbValorFiltro.getItemCount(); i++) {
+                if (cmbValorFiltro.getItemAt(i).toString().equals(seleccionado.toString())) {
+                    cmbValorFiltro.setSelectedIndex(i);
+                    break;
+                }
+            }
+        }
+        cmbValorFiltro.setEnabled(!"Todas las ventas".equals(tipo));
+    }
+
+    private void actualizarReporte() {
+        resultados = filtrarVentas(ventas, (String) cmbPeriodo.getSelectedItem(),
+                cmbValorFiltro.getSelectedItem());
+        modelo.setRowCount(0);
+        BigDecimal totalVendido = BigDecimal.ZERO;
+        BigDecimal totalPagado = BigDecimal.ZERO;
+        for (Venta venta : resultados) {
+            modelo.addRow(new Object[]{
+                    venta.fecha().format(FECHA),
+                    venta.cliente().toString(),
+                    venta.cliente().telefono(),
+                    venta.planta().toString(),
+                    venta.producto().toString(),
+                    MONEDA.format(venta.total()),
+                    MONEDA.format(venta.totalPagado())
+            });
+            totalVendido = totalVendido.add(venta.total());
+            totalPagado = totalPagado.add(venta.totalPagado());
+        }
+        lblResumen.setText(resultados.size() + (resultados.size() == 1 ? " venta" : " ventas")
+                + " — Total vendido: " + MONEDA.format(totalVendido)
+                + " — Total pagado: " + MONEDA.format(totalPagado));
+    }
+
+    static List<Venta> filtrarVentas(List<Venta> ventas, String periodo, Object valor) {
+        LocalDate hoy = LocalDate.now();
+        LocalDate desde = switch (periodo) {
+            case "Últimos 15 días" -> hoy.minusDays(14);
+            case "Últimos 30 días" -> hoy.minusDays(29);
+            case "Año actual" -> hoy.withDayOfYear(1);
+            default -> null;
+        };
+        List<Venta> filtradas = new ArrayList<>();
+        for (Venta venta : ventas) {
+            if (desde != null && (venta.fecha().isBefore(desde) || venta.fecha().isAfter(hoy))) {
+                continue;
+            }
+            if (valor instanceof Planta planta && venta.planta() != planta) {
+                continue;
+            }
+            if (valor instanceof Producto producto && venta.producto() != producto) {
+                continue;
+            }
+            if (valor instanceof Cliente cliente && !venta.cliente().equals(cliente)) {
+                continue;
+            }
+            filtradas.add(venta);
+        }
+        filtradas.sort(Comparator.comparing(Venta::fecha).reversed());
+        return filtradas;
+    }
+
+    private void exportarPdf() {
+        JFileChooser selector = new JFileChooser();
+        selector.setDialogTitle("Guardar reporte PDF");
+        selector.setSelectedFile(new java.io.File("reporte-ventas.pdf"));
+        selector.setFileFilter(new FileNameExtensionFilter("Documento PDF (*.pdf)", "pdf"));
+        if (selector.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        java.io.File destino = selector.getSelectedFile();
+        if (!destino.getName().toLowerCase(LOCALE_MX).endsWith(".pdf")) {
+            destino = new java.io.File(destino.getParentFile(), destino.getName() + ".pdf");
+        }
+        if (destino.exists() && JOptionPane.showConfirmDialog(this,
+                "El archivo ya existe. ¿Deseas reemplazarlo?", "Confirmar reemplazo",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            ReportePdf.generar(resultados, destino.toPath(),
+                    (String) cmbPeriodo.getSelectedItem(), descripcionFiltro());
+            JOptionPane.showMessageDialog(this, "Reporte guardado en:\n" + destino.getAbsolutePath(),
+                    "PDF generado", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IOException | IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo generar el PDF:\n" + ex.getMessage(),
+                    "Error al generar reporte", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private String descripcionFiltro() {
+        String tipo = (String) cmbTipoFiltro.getSelectedItem();
+        Object valor = cmbValorFiltro.getSelectedItem();
+        return "Todas las ventas".equals(tipo) || valor == null || TODOS.equals(valor)
+                ? tipo : tipo.substring("Por ".length()) + ": " + valor;
+    }
+}

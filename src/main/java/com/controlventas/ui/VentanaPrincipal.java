@@ -22,7 +22,7 @@ public class VentanaPrincipal extends JFrame {
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Nueva venta", new PanelNuevaVenta(clientes, ventas::add));
-        tabs.addTab("Consultar cliente", new PanelConsultar(ventas));
+        tabs.addTab("Reportes", new PanelReportes(ventas));
         add(tabs);
     }
 }
