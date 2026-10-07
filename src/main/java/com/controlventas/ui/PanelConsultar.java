@@ -35,7 +35,7 @@ public class PanelConsultar extends JPanel {
     private final JTextField txtApellidoPaterno = new JTextField(14);
     private final JTextField txtApellidoMaterno = new JTextField(14);
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new Object[]{"Fecha", "Cliente", "Producto", "Planta", "Precio/ton", "Kilos", "Total", "Pagos"}, 0) {
+            new Object[]{"Fecha", "Cliente", "Producto", "Planta", "Precio/ton", "Toneladas", "Total", "Pagos"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JLabel lblResumen = new JLabel("No se encontraron ventas.");
@@ -115,7 +115,7 @@ public class PanelConsultar extends JPanel {
 
     private void mostrarResultados(List<Venta> resultados) {
         modelo.setRowCount(0);
-        BigDecimal kilosTotales = BigDecimal.ZERO;
+        BigDecimal ToneladasTotales = BigDecimal.ZERO;
         BigDecimal total = BigDecimal.ZERO;
         for (Venta venta : resultados) {
             modelo.addRow(new Object[]{
@@ -124,11 +124,11 @@ public class PanelConsultar extends JPanel {
                     venta.producto().toString(),
                     venta.planta().toString(),
                     MONEDA.format(venta.precioTonelada()),
-                    NUMERO.format(venta.kilos()),
+                    NUMERO.format(venta.toneladas()),
                     MONEDA.format(venta.total()),
                     resumenPagos(venta)
             });
-            kilosTotales = kilosTotales.add(venta.kilos());
+            ToneladasTotales = ToneladasTotales.add(venta.toneladas());
             total = total.add(venta.total());
         }
 
@@ -136,8 +136,8 @@ public class PanelConsultar extends JPanel {
             lblResumen.setText("No se encontraron ventas.");
         } else {
             String cantidad = resultados.size() == 1 ? "1 venta" : resultados.size() + " ventas";
-            lblResumen.setText(cantidad + " — " + NUMERO.format(kilosTotales)
-                    + " kg — Total: " + MONEDA.format(total));
+            lblResumen.setText(cantidad + " — " + NUMERO.format(ToneladasTotales)
+                    + " toneladas — Total: " + MONEDA.format(total));
         }
     }
 

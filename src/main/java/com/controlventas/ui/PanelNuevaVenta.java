@@ -80,13 +80,13 @@ public class PanelNuevaVenta extends JPanel {
     private final JComboBox<Planta> cmbPlanta = new JComboBox<>();
     private final JLabel lblAyuda = new JLabel(" ");
     private final JTextField txtPrecio = new JTextField(18);
-    private final JTextField txtKilos = new JTextField(18);
+    private final JTextField txtToneladas = new JTextField(18);
     private final JLabel lblTotal = new JLabel(MONEDA.format(BigDecimal.ZERO));
     private final JComboBox<TipoPago> cmbTipoPago = new JComboBox<>(TipoPago.values());
     private final JTextField txtMontoPago = new JTextField(12);
     private final DefaultListModel<Pago> modeloPagos = new DefaultListModel<>();
     private final JList<Pago> listaPagos = new JList<>(modeloPagos);
-    private final JLabel lblSaldo = new JLabel("Completa precio y kilos para registrar pagos.");
+    private final JLabel lblSaldo = new JLabel("Completa precio y Toneladas para registrar pagos.");
     private final JButton btnAgregarPago = new JButton("Agregar pago");
     private final JButton btnQuitarPago = new JButton("Quitar pago");
     private final JButton btnGuardar = new JButton("Guardar venta");
@@ -104,7 +104,7 @@ public class PanelNuevaVenta extends JPanel {
         aplicarFiltro(txtApellidoMaterno, FORMATO_NOMBRE);
         aplicarFiltro(txtTelefono, FORMATO_TELEFONO);
         aplicarFiltro(txtPrecio, FORMATO_NUMERO);
-        aplicarFiltro(txtKilos, FORMATO_NUMERO);
+        aplicarFiltro(txtToneladas, FORMATO_NUMERO);
         aplicarFiltro(txtMontoPago, FORMATO_MONTO);
         configurarSugerencias();
 
@@ -160,7 +160,7 @@ public class PanelNuevaVenta extends JPanel {
         contenido.add(lblAyuda, ayuda);
 
         fila(g, 7, "Precio por tonelada:", txtPrecio);
-        fila(g, 8, "Kilos vendidos:", txtKilos);
+        fila(g, 8, "Toneladas vendidas:", txtToneladas);
 
         lblTotal.setFont(Estilo.TOTAL);
         fila(g, 9, "Total:", lblTotal);
@@ -176,7 +176,7 @@ public class PanelNuevaVenta extends JPanel {
 
         DocumentListener calcular = escuchar(this::recalcular);
         txtPrecio.getDocument().addDocumentListener(calcular);
-        txtKilos.getDocument().addDocumentListener(calcular);
+        txtToneladas.getDocument().addDocumentListener(calcular);
         btnAgregarPago.addActionListener(e -> agregarPago());
         btnQuitarPago.addActionListener(e -> quitarPago());
         listaPagos.addListSelectionListener(e -> actualizarEstadoPagos());
@@ -284,7 +284,7 @@ public class PanelNuevaVenta extends JPanel {
                 cmbProducto,
                 cmbPlanta,
                 txtPrecio,
-                txtKilos,
+                txtToneladas,
                 cmbTipoPago,
                 txtMontoPago,
                 btnAgregarPago,
@@ -545,9 +545,9 @@ public class PanelNuevaVenta extends JPanel {
                 && cmbProducto.getSelectedItem() != null
                 && cmbPlanta.getSelectedItem() != null;
         txtPrecio.setEnabled(listo);
-        txtKilos.setEnabled(listo);
+        txtToneladas.setEnabled(listo);
         lblAyuda.setText(listo ? " "
-                : "Completa cliente, teléfono, producto y planta para capturar precio y kilos.");
+                : "Completa cliente, teléfono, producto y planta para capturar precio y toneladas.");
         actualizarEstadoPagos();
     }
 
@@ -562,10 +562,10 @@ public class PanelNuevaVenta extends JPanel {
 
     private void recalcular() {
         BigDecimal precio = leerDecimal(txtPrecio);
-        BigDecimal kilos = leerDecimal(txtKilos);
-        boolean entradasValidas = precio != null && kilos != null
-                && precio.signum() > 0 && kilos.signum() > 0;
-        totalActual = entradasValidas ? Venta.calcularTotal(precio, kilos) : BigDecimal.ZERO;
+        BigDecimal toneladas = leerDecimal(txtToneladas);
+        boolean entradasValidas = precio != null && toneladas != null
+                && precio.signum() > 0 && toneladas.signum() > 0;
+        totalActual = entradasValidas ? Venta.calcularTotal(precio, toneladas) : BigDecimal.ZERO;
         totalCalculado = totalActual.signum() > 0;
         lblTotal.setText(MONEDA.format(totalActual));
         actualizarEstadoPagos();
@@ -601,14 +601,14 @@ public class PanelNuevaVenta extends JPanel {
 
     private boolean datosVentaCompletos() {
         BigDecimal precio = leerDecimal(txtPrecio);
-        BigDecimal kilos = leerDecimal(txtKilos);
+        BigDecimal toneladas = leerDecimal(txtToneladas);
         return !txtNombre.getText().isBlank()
                 && !txtApellidoPaterno.getText().isBlank()
                 && txtTelefono.getText().matches("[0-9]{10}")
                 && cmbProducto.getSelectedItem() != null
                 && cmbPlanta.getSelectedItem() != null
                 && precio != null && precio.signum() > 0
-                && kilos != null && kilos.signum() > 0;
+                && toneladas != null && toneladas.signum() > 0;
     }
 
     private BigDecimal totalPagado() {
@@ -666,7 +666,7 @@ public class PanelNuevaVenta extends JPanel {
         Producto producto = (Producto) cmbProducto.getSelectedItem();
         Planta planta = (Planta) cmbPlanta.getSelectedItem();
         BigDecimal precio = leerDecimal(txtPrecio);
-        BigDecimal kilos = leerDecimal(txtKilos);
+        BigDecimal toneladas = leerDecimal(txtToneladas);
 
         if (nombre.isEmpty()) {
             aviso("Escribe el nombre del cliente.", txtNombre);
@@ -694,12 +694,12 @@ public class PanelNuevaVenta extends JPanel {
             aviso("Escribe un precio por tonelada válido y mayor a 0.", txtPrecio);
             return;
         }
-        if (kilos == null || kilos.signum() <= 0) {
-            aviso("Escribe una cantidad de kilos válida y mayor a 0.", txtKilos);
+        if (toneladas == null || toneladas.signum() <= 0) {
+            aviso("Escribe una cantidad de toneladas válida y mayor a 0.", txtToneladas);
             return;
         }
         BigDecimal montoPagado = totalPagado();
-        BigDecimal saldoPendiente = Venta.calcularTotal(precio, kilos).subtract(montoPagado);
+        BigDecimal saldoPendiente = Venta.calcularTotal(precio, toneladas).subtract(montoPagado);
         if (saldoPendiente.signum() != 0) {
             JOptionPane.showMessageDialog(this,
                     saldoPendiente.signum() > 0
@@ -728,7 +728,7 @@ public class PanelNuevaVenta extends JPanel {
         }
         cliente.setTelefono(telefono);
 
-        alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio, kilos, listaDePagos()));
+        alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio, toneladas, listaDePagos()));
         JOptionPane.showMessageDialog(this, "Venta guardada para " + cliente + ".");
         limpiarCampos();
         txtNombre.requestFocusInWindow();
@@ -794,7 +794,7 @@ public class PanelNuevaVenta extends JPanel {
         cmbProducto.setSelectedIndex(-1);
         cmbPlanta.setSelectedIndex(-1);
         txtPrecio.setText("");
-        txtKilos.setText("");
+        txtToneladas.setText("");
         txtMontoPago.setText("");
         modeloPagos.clear();
         recalcular();
