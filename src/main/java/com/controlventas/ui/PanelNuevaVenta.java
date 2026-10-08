@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -61,17 +62,14 @@ public class PanelNuevaVenta extends JPanel {
     private static final Locale LOCALE_MX = Locale.forLanguageTag("es-MX");
     private static final NumberFormat MONEDA = NumberFormat.getCurrencyInstance(LOCALE_MX);
     private static final Pattern FORMATO_NOMBRE = Pattern.compile("[\\p{L}\\p{M} '\\u2019-]*");
-    private static final Pattern FORMATO_TELEFONO = Pattern.compile("[0-9]{0,10}");
     private static final Pattern FORMATO_NUMERO = Pattern.compile("[0-9]*([.,][0-9]*)?");
     private static final Pattern FORMATO_MONTO = Pattern.compile("[0-9]*([.,][0-9]{0,2})?");
 
     private final List<Cliente> clientes;
     private final Consumer<Venta> alGuardar;
     private final JPanel contenido = new JPanel(new GridBagLayout());
-    private final JTextField txtNombre = new JTextField(18);
-    private final JTextField txtApellidoPaterno = new JTextField(18);
-    private final JTextField txtApellidoMaterno = new JTextField(18);
-    private final JTextField txtTelefono = new JTextField(18);
+    private final JTextField txtCliente = new JTextField(24);
+    private final JButton btnAgregarCliente = new JButton("Agregar cliente");
     private final JButton btnCambiarCliente = new JButton("Cambiar");
     private final DefaultListModel<Cliente> modeloSugerencias = new DefaultListModel<>();
     private final JList<Cliente> listaSugerencias = new JList<>(modeloSugerencias);
@@ -86,7 +84,7 @@ public class PanelNuevaVenta extends JPanel {
     private final JTextField txtMontoPago = new JTextField(12);
     private final DefaultListModel<Pago> modeloPagos = new DefaultListModel<>();
     private final JList<Pago> listaPagos = new JList<>(modeloPagos);
-    private final JLabel lblSaldo = new JLabel("Completa precio y Toneladas para registrar pagos.");
+    private final JLabel lblSaldo = new JLabel("Completa cantidad y precio unitario para registrar pagos.");
     private final JButton btnAgregarPago = new JButton("Agregar pago");
     private final JButton btnQuitarPago = new JButton("Quitar pago");
     private final JButton btnGuardar = new JButton("Guardar venta");
@@ -99,10 +97,7 @@ public class PanelNuevaVenta extends JPanel {
         this.clientes = clientes;
         this.alGuardar = alGuardar;
 
-        aplicarFiltro(txtNombre, FORMATO_NOMBRE);
-        aplicarFiltro(txtApellidoPaterno, FORMATO_NOMBRE);
-        aplicarFiltro(txtApellidoMaterno, FORMATO_NOMBRE);
-        aplicarFiltro(txtTelefono, FORMATO_TELEFONO);
+        aplicarFiltro(txtCliente, FORMATO_NOMBRE);
         aplicarFiltro(txtPrecio, FORMATO_NUMERO);
         aplicarFiltro(txtToneladas, FORMATO_NUMERO);
         aplicarFiltro(txtMontoPago, FORMATO_MONTO);
@@ -136,39 +131,40 @@ public class PanelNuevaVenta extends JPanel {
         g.anchor = GridBagConstraints.WEST;
         g.fill = GridBagConstraints.HORIZONTAL;
 
-        fila(g, 0, "Teléfono:", txtTelefono);
-        fila(g, 1, "Nombre:", txtNombre);
+        fila(g, 0, "Cliente:", txtCliente);
+        btnAgregarCliente.addActionListener(e -> agregarCliente());
         btnCambiarCliente.setToolTipText("Quitar el cliente seleccionado y elegir otro");
         btnCambiarCliente.setVisible(false);
         btnCambiarCliente.addActionListener(e -> cambiarClienteSeleccionado());
+        JPanel accionesCliente = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        accionesCliente.add(btnAgregarCliente);
+        accionesCliente.add(btnCambiarCliente);
         g.gridx = 2;
-        g.gridy = 1;
+        g.gridy = 0;
         g.weightx = 0;
         g.fill = GridBagConstraints.NONE;
-        contenido.add(btnCambiarCliente, g);
-        fila(g, 2, "Apellido paterno:", txtApellidoPaterno);
-        fila(g, 3, "Apellido materno:", txtApellidoMaterno);
-        fila(g, 4, "Producto:", cmbProducto);
-        fila(g, 5, "Planta:", cmbPlanta);
+        contenido.add(accionesCliente, g);
+        fila(g, 1, "Planta:", cmbPlanta);
+        fila(g, 2, "Producto:", cmbProducto);
 
         GridBagConstraints ayuda = new GridBagConstraints();
         ayuda.gridx = 0;
-        ayuda.gridy = 6;
+        ayuda.gridy = 3;
         ayuda.gridwidth = 2;
         ayuda.anchor = GridBagConstraints.WEST;
         ayuda.insets = new Insets(0, 12, 10, 12);
         contenido.add(lblAyuda, ayuda);
 
-        fila(g, 7, "Precio por tonelada:", txtPrecio);
-        fila(g, 8, "Toneladas vendidas:", txtToneladas);
+        fila(g, 4, "Cantidad:", txtToneladas);
+        fila(g, 5, "Precio unitario:", txtPrecio);
 
         lblTotal.setFont(Estilo.TOTAL);
-        fila(g, 9, "Total:", lblTotal);
+        fila(g, 6, "Total:", lblTotal);
 
         btnGuardar.setPreferredSize(new Dimension(260, 60));
         btnGuardar.addActionListener(e -> guardar());
         g.gridx = 1;
-        g.gridy = 10;
+        g.gridy = 7;
         g.weightx = 1;
         g.fill = GridBagConstraints.NONE;
         g.anchor = GridBagConstraints.WEST;
@@ -191,16 +187,13 @@ public class PanelNuevaVenta extends JPanel {
             }
         });
 
-        // Los datos del cliente y la selección de producto/planta habilitan la captura del monto.
+        // La selección del cliente, planta y producto habilita la captura de cantidad y precio.
         DocumentListener estado = escuchar(this::actualizarEstado);
-        txtNombre.getDocument().addDocumentListener(estado);
-        txtApellidoPaterno.getDocument().addDocumentListener(estado);
-        txtApellidoMaterno.getDocument().addDocumentListener(estado);
-        txtTelefono.getDocument().addDocumentListener(estado);
+        txtCliente.getDocument().addDocumentListener(estado);
         cmbProducto.addActionListener(e -> actualizarEstado());
         cmbPlanta.addActionListener(e -> actualizarEstado());
 
-        txtNombre.getDocument().addDocumentListener(escuchar(this::actualizarSugerencias));
+        txtCliente.getDocument().addDocumentListener(escuchar(this::actualizarSugerencias));
 
         configurarNavegacionPorTab();
         actualizarEstado();
@@ -276,15 +269,13 @@ public class PanelNuevaVenta extends JPanel {
 
     private void configurarNavegacionPorTab() {
         List<JComponent> orden = List.of(
-                txtTelefono,
-                txtNombre,
+                txtCliente,
+                btnAgregarCliente,
                 btnCambiarCliente,
-                txtApellidoPaterno,
-                txtApellidoMaterno,
-                cmbProducto,
                 cmbPlanta,
-                txtPrecio,
+                cmbProducto,
                 txtToneladas,
+                txtPrecio,
                 cmbTipoPago,
                 txtMontoPago,
                 btnAgregarPago,
@@ -352,7 +343,7 @@ public class PanelNuevaVenta extends JPanel {
     private void configurarSugerencias() {
         popupSugerencias.setFocusable(false);
         listaSugerencias.setFocusable(false);
-        txtNombre.addFocusListener(new FocusAdapter() {
+        txtCliente.addFocusListener(new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent evento) {
                 popupSugerencias.setVisible(false);
@@ -366,7 +357,7 @@ public class PanelNuevaVenta extends JPanel {
                                                           boolean seleccionado, boolean enfocado) {
                 super.getListCellRendererComponent(lista, valor, indice, seleccionado, enfocado);
                 if (valor instanceof Cliente cliente) {
-                    setText(cliente + " — " + cliente.telefono());
+                    setText(cliente.toString());
                 }
                 return this;
             }
@@ -384,8 +375,8 @@ public class PanelNuevaVenta extends JPanel {
             }
         });
 
-        txtNombre.getInputMap().put(KeyStroke.getKeyStroke("DOWN"), "siguienteSugerencia");
-        txtNombre.getActionMap().put("siguienteSugerencia", new javax.swing.AbstractAction() {
+        txtCliente.getInputMap().put(KeyStroke.getKeyStroke("DOWN"), "siguienteSugerencia");
+        txtCliente.getActionMap().put("siguienteSugerencia", new javax.swing.AbstractAction() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent evento) {
                 if (popupSugerencias.isVisible() && !modeloSugerencias.isEmpty()) {
@@ -395,8 +386,8 @@ public class PanelNuevaVenta extends JPanel {
                 }
             }
         });
-        txtNombre.getInputMap().put(KeyStroke.getKeyStroke("UP"), "anteriorSugerencia");
-        txtNombre.getActionMap().put("anteriorSugerencia", new javax.swing.AbstractAction() {
+        txtCliente.getInputMap().put(KeyStroke.getKeyStroke("UP"), "anteriorSugerencia");
+        txtCliente.getActionMap().put("anteriorSugerencia", new javax.swing.AbstractAction() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent evento) {
                 if (popupSugerencias.isVisible() && !modeloSugerencias.isEmpty()) {
@@ -405,8 +396,8 @@ public class PanelNuevaVenta extends JPanel {
                 }
             }
         });
-        txtNombre.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "elegirSugerencia");
-        txtNombre.getActionMap().put("elegirSugerencia", new javax.swing.AbstractAction() {
+        txtCliente.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "elegirSugerencia");
+        txtCliente.getActionMap().put("elegirSugerencia", new javax.swing.AbstractAction() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent evento) {
                 if (popupSugerencias.isVisible()) {
@@ -414,8 +405,8 @@ public class PanelNuevaVenta extends JPanel {
                 }
             }
         });
-        txtNombre.getInputMap().put(KeyStroke.getKeyStroke("ESCAPE"), "cerrarSugerencias");
-        txtNombre.getActionMap().put("cerrarSugerencias", new javax.swing.AbstractAction() {
+        txtCliente.getInputMap().put(KeyStroke.getKeyStroke("ESCAPE"), "cerrarSugerencias");
+        txtCliente.getActionMap().put("cerrarSugerencias", new javax.swing.AbstractAction() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent evento) {
                 popupSugerencias.setVisible(false);
@@ -427,7 +418,7 @@ public class PanelNuevaVenta extends JPanel {
         if (seleccionandoCliente) {
             return;
         }
-        String prefijo = clave(txtNombre.getText());
+        String prefijo = clave(txtCliente.getText());
         modeloSugerencias.clear();
         if (prefijo.isEmpty()) {
             popupSugerencias.setVisible(false);
@@ -435,18 +426,18 @@ public class PanelNuevaVenta extends JPanel {
         }
 
         clientes.stream()
-                .filter(cliente -> clave(cliente.nombre()).startsWith(prefijo))
+                .filter(cliente -> clave(cliente.toString()).startsWith(prefijo))
                 .sorted(Comparator.comparing(Cliente::toString, String.CASE_INSENSITIVE_ORDER))
                 .forEach(modeloSugerencias::addElement);
 
-        if (modeloSugerencias.isEmpty() || !txtNombre.isShowing()) {
+        if (modeloSugerencias.isEmpty() || !txtCliente.isShowing()) {
             popupSugerencias.setVisible(false);
             return;
         }
         int altoFila = listaSugerencias.getFontMetrics(listaSugerencias.getFont()).getHeight() + 8;
         int alto = Math.min(modeloSugerencias.size(), 6) * altoFila;
-        popupSugerencias.setPreferredSize(new Dimension(Math.max(txtNombre.getWidth(), 320), alto));
-        popupSugerencias.show(txtNombre, txtNombre.getWidth(), 0);
+        popupSugerencias.setPreferredSize(new Dimension(Math.max(txtCliente.getWidth(), 320), alto));
+        popupSugerencias.show(txtCliente, txtCliente.getWidth(), 0);
     }
 
     private void seleccionarClienteSugerido() {
@@ -457,21 +448,7 @@ public class PanelNuevaVenta extends JPanel {
         if (cliente == null) {
             return;
         }
-
-        clienteSeleccionado = cliente;
-        seleccionandoCliente = true;
-        try {
-            txtNombre.setText(cliente.nombre());
-            txtApellidoPaterno.setText(cliente.apellidoPaterno());
-            txtApellidoMaterno.setText(cliente.apellidoMaterno());
-            txtTelefono.setText(cliente.telefono());
-        } finally {
-            seleccionandoCliente = false;
-        }
-        establecerIdentidadEditable(false);
-        popupSugerencias.setVisible(false);
-        actualizarEstado();
-        cmbProducto.requestFocusInWindow();
+        seleccionarCliente(cliente);
     }
 
     private void cambiarClienteSeleccionado() {
@@ -485,23 +462,53 @@ public class PanelNuevaVenta extends JPanel {
         }
         clienteSeleccionado = null;
         establecerIdentidadEditable(true);
-        txtNombre.setText("");
-        txtApellidoPaterno.setText("");
-        txtApellidoMaterno.setText("");
-        txtTelefono.setText("");
+        txtCliente.setText("");
         modeloPagos.clear();
         txtMontoPago.setText("");
         actualizarEstado();
         actualizarEstadoPagos();
-        txtNombre.requestFocusInWindow();
+        txtCliente.requestFocusInWindow();
     }
 
     private void establecerIdentidadEditable(boolean editable) {
-        txtNombre.setEditable(editable);
-        txtApellidoPaterno.setEditable(editable);
-        txtApellidoMaterno.setEditable(editable);
-        txtTelefono.setEditable(editable);
+        txtCliente.setEditable(editable);
         btnCambiarCliente.setVisible(!editable);
+    }
+
+    private void agregarCliente() {
+        if (!modeloPagos.isEmpty()) {
+            int respuesta = JOptionPane.showConfirmDialog(this,
+                    "Al cambiar de cliente se quitarán los pagos capturados. ¿Deseas continuar?",
+                    "Agregar cliente", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (respuesta != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+
+        DialogoNuevoCliente dialogo = new DialogoNuevoCliente(
+                SwingUtilities.getWindowAncestor(this), clientes);
+        dialogo.setVisible(true);
+        Cliente cliente = dialogo.clienteCreado();
+        if (cliente == null) {
+            return;
+        }
+        modeloPagos.clear();
+        txtMontoPago.setText("");
+        seleccionarCliente(cliente);
+    }
+
+    private void seleccionarCliente(Cliente cliente) {
+        clienteSeleccionado = cliente;
+        seleccionandoCliente = true;
+        try {
+            txtCliente.setText(cliente.toString());
+        } finally {
+            seleccionandoCliente = false;
+        }
+        establecerIdentidadEditable(false);
+        popupSugerencias.setVisible(false);
+        actualizarEstado();
+        cmbPlanta.requestFocusInWindow();
     }
 
     private static DocumentListener escuchar(Runnable accion) {
@@ -539,15 +546,13 @@ public class PanelNuevaVenta extends JPanel {
     }
 
     private void actualizarEstado() {
-        boolean listo = !txtNombre.getText().isBlank()
-                && !txtApellidoPaterno.getText().isBlank()
-                && txtTelefono.getText().matches("[0-9]{10}")
+        boolean listo = clienteSeleccionado != null
                 && cmbProducto.getSelectedItem() != null
                 && cmbPlanta.getSelectedItem() != null;
         txtPrecio.setEnabled(listo);
         txtToneladas.setEnabled(listo);
         lblAyuda.setText(listo ? " "
-                : "Completa cliente, teléfono, producto y planta para capturar precio y toneladas.");
+                : "Elige o agrega un cliente, una planta y un producto para capturar la cantidad y el precio.");
         actualizarEstadoPagos();
     }
 
@@ -602,9 +607,7 @@ public class PanelNuevaVenta extends JPanel {
     private boolean datosVentaCompletos() {
         BigDecimal precio = leerDecimal(txtPrecio);
         BigDecimal toneladas = leerDecimal(txtToneladas);
-        return !txtNombre.getText().isBlank()
-                && !txtApellidoPaterno.getText().isBlank()
-                && txtTelefono.getText().matches("[0-9]{10}")
+        return clienteSeleccionado != null
                 && cmbProducto.getSelectedItem() != null
                 && cmbPlanta.getSelectedItem() != null
                 && precio != null && precio.signum() > 0
@@ -659,30 +662,14 @@ public class PanelNuevaVenta extends JPanel {
     }
 
     private void guardar() {
-        String nombre = normalizarNombre(txtNombre.getText());
-        String apellidoPaterno = normalizarNombre(txtApellidoPaterno.getText());
-        String apellidoMaterno = normalizarNombre(txtApellidoMaterno.getText());
-        String telefono = txtTelefono.getText().trim().replaceAll("\\s+", " ");
+        Cliente cliente = clienteSeleccionado;
         Producto producto = (Producto) cmbProducto.getSelectedItem();
         Planta planta = (Planta) cmbPlanta.getSelectedItem();
         BigDecimal precio = leerDecimal(txtPrecio);
         BigDecimal toneladas = leerDecimal(txtToneladas);
 
-        if (nombre.isEmpty()) {
-            aviso("Escribe el nombre del cliente.", txtNombre);
-            return;
-        }
-        if (apellidoPaterno.isEmpty()) {
-            aviso("Escribe el apellido paterno del cliente.", txtApellidoPaterno);
-            return;
-        }
-        if (!telefono.matches("[0-9]{10}")) {
-            aviso("Escribe un teléfono de exactamente 10 dígitos.", txtTelefono);
-            return;
-        }
-        if (producto == null) {
-            aviso("Elige el producto.", null);
-            cmbProducto.requestFocusInWindow();
+        if (cliente == null) {
+            aviso("Selecciona un cliente existente o agrega uno nuevo.", txtCliente);
             return;
         }
         if (planta == null) {
@@ -690,12 +677,17 @@ public class PanelNuevaVenta extends JPanel {
             cmbPlanta.requestFocusInWindow();
             return;
         }
-        if (precio == null || precio.signum() <= 0) {
-            aviso("Escribe un precio por tonelada válido y mayor a 0.", txtPrecio);
+        if (producto == null) {
+            aviso("Elige el producto.", null);
+            cmbProducto.requestFocusInWindow();
             return;
         }
         if (toneladas == null || toneladas.signum() <= 0) {
-            aviso("Escribe una cantidad de toneladas válida y mayor a 0.", txtToneladas);
+            aviso("Escribe una cantidad válida y mayor a 0.", txtToneladas);
+            return;
+        }
+        if (precio == null || precio.signum() <= 0) {
+            aviso("Escribe un precio unitario válido y mayor a 0.", txtPrecio);
             return;
         }
         BigDecimal montoPagado = totalPagado();
@@ -710,8 +702,8 @@ public class PanelNuevaVenta extends JPanel {
             return;
         }
 
-        String confirmacion = "¿Confirmas guardar la venta de " + clienteParaMostrar(nombre, apellidoPaterno,
-                apellidoMaterno) + " por " + MONEDA.format(totalActual) + "?\n\n"
+        String confirmacion = "¿Confirmas guardar la venta de " + cliente + " por "
+                + MONEDA.format(totalActual) + "?\n\n"
                 + resumenPagosCapturados();
         int respuesta = JOptionPane.showConfirmDialog(this, confirmacion,
                 "Confirmar venta", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
@@ -719,25 +711,10 @@ public class PanelNuevaVenta extends JPanel {
             return;
         }
 
-        Cliente cliente = clienteSeleccionado != null
-                ? clienteSeleccionado
-                : buscarCliente(nombre, apellidoPaterno, apellidoMaterno);
-        if (cliente == null) {
-            cliente = new Cliente(nombre, apellidoPaterno, apellidoMaterno);
-            clientes.add(cliente);
-        }
-        cliente.setTelefono(telefono);
-
         alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio, toneladas, listaDePagos()));
         JOptionPane.showMessageDialog(this, "Venta guardada para " + cliente + ".");
         limpiarCampos();
-        txtNombre.requestFocusInWindow();
-    }
-
-    private String clienteParaMostrar(String nombre, String paterno, String materno) {
-        return clienteSeleccionado != null
-                ? clienteSeleccionado.toString()
-                : (nombre + " " + paterno + " " + materno).trim();
+        txtCliente.requestFocusInWindow();
     }
 
     private String resumenPagosCapturados() {
@@ -749,35 +726,6 @@ public class PanelNuevaVenta extends JPanel {
         return "Pagos: " + String.join(", ", resumen);
     }
 
-    private Cliente buscarCliente(String nombre, String paterno, String materno) {
-        String nombreNormalizado = clave(nombre);
-        String paternoNormalizado = clave(paterno);
-        String maternoNormalizado = clave(materno);
-        return clientes.stream()
-                .filter(c -> clave(c.nombre()).equals(nombreNormalizado)
-                        && clave(c.apellidoPaterno()).equals(paternoNormalizado)
-                        && clave(c.apellidoMaterno()).equals(maternoNormalizado))
-                .findFirst()
-                .orElse(null);
-    }
-
-    private String normalizarNombre(String texto) {
-        String limpio = texto.trim().replaceAll("\\s+", " ").toLowerCase(LOCALE_MX);
-        if (limpio.isEmpty()) {
-            return "";
-        }
-
-        StringBuilder resultado = new StringBuilder();
-        for (String palabra : limpio.split(" ")) {
-            if (!resultado.isEmpty()) {
-                resultado.append(' ');
-            }
-            resultado.append(palabra.substring(0, 1).toUpperCase(LOCALE_MX))
-                    .append(palabra.substring(1));
-        }
-        return resultado.toString();
-    }
-
     private String clave(String texto) {
         String sinAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "");
@@ -787,10 +735,7 @@ public class PanelNuevaVenta extends JPanel {
     private void limpiarCampos() {
         clienteSeleccionado = null;
         establecerIdentidadEditable(true);
-        txtNombre.setText("");
-        txtApellidoPaterno.setText("");
-        txtApellidoMaterno.setText("");
-        txtTelefono.setText("");
+        txtCliente.setText("");
         cmbProducto.setSelectedIndex(-1);
         cmbPlanta.setSelectedIndex(-1);
         txtPrecio.setText("");
