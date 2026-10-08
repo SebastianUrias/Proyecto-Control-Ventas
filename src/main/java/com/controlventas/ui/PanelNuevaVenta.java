@@ -56,6 +56,7 @@ import com.controlventas.model.Pago;
 import com.controlventas.model.Planta;
 import com.controlventas.model.Producto;
 import com.controlventas.model.TipoPago;
+import com.controlventas.model.UnidadCantidad;
 import com.controlventas.model.Venta;
 
 public class PanelNuevaVenta extends JPanel {
@@ -78,7 +79,8 @@ public class PanelNuevaVenta extends JPanel {
     private final JComboBox<Planta> cmbPlanta = new JComboBox<>();
     private final JLabel lblAyuda = new JLabel(" ");
     private final JTextField txtPrecio = new JTextField(18);
-    private final JTextField txtToneladas = new JTextField(18);
+    private final JTextField txtCantidad = new JTextField(18);
+    private final JComboBox<UnidadCantidad> cmbUnidadCantidad = new JComboBox<>(UnidadCantidad.values());
     private final JLabel lblTotal = new JLabel(MONEDA.format(BigDecimal.ZERO));
     private final JComboBox<TipoPago> cmbTipoPago = new JComboBox<>(TipoPago.values());
     private final JTextField txtMontoPago = new JTextField(12);
@@ -99,7 +101,7 @@ public class PanelNuevaVenta extends JPanel {
 
         aplicarFiltro(txtCliente, FORMATO_NOMBRE);
         aplicarFiltro(txtPrecio, FORMATO_NUMERO);
-        aplicarFiltro(txtToneladas, FORMATO_NUMERO);
+        aplicarFiltro(txtCantidad, FORMATO_NUMERO);
         aplicarFiltro(txtMontoPago, FORMATO_MONTO);
         configurarSugerencias();
 
@@ -155,8 +157,11 @@ public class PanelNuevaVenta extends JPanel {
         ayuda.insets = new Insets(0, 12, 10, 12);
         contenido.add(lblAyuda, ayuda);
 
-        fila(g, 4, "Cantidad:", txtToneladas);
-        fila(g, 5, "Precio unitario:", txtPrecio);
+        JPanel etiquetaCantidad = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        etiquetaCantidad.add(new JLabel("Cantidad:"));
+        etiquetaCantidad.add(cmbUnidadCantidad);
+        fila(g, 4, etiquetaCantidad, txtCantidad);
+        fila(g, 5, "Precio por tonelada:", txtPrecio);
 
         lblTotal.setFont(Estilo.TOTAL);
         fila(g, 6, "Total:", lblTotal);
@@ -172,7 +177,8 @@ public class PanelNuevaVenta extends JPanel {
 
         DocumentListener calcular = escuchar(this::recalcular);
         txtPrecio.getDocument().addDocumentListener(calcular);
-        txtToneladas.getDocument().addDocumentListener(calcular);
+        txtCantidad.getDocument().addDocumentListener(calcular);
+        cmbUnidadCantidad.addActionListener(e -> recalcular());
         btnAgregarPago.addActionListener(e -> agregarPago());
         btnQuitarPago.addActionListener(e -> quitarPago());
         listaPagos.addListSelectionListener(e -> actualizarEstadoPagos());
@@ -200,12 +206,16 @@ public class PanelNuevaVenta extends JPanel {
     }
 
     private void fila(GridBagConstraints g, int y, String texto, JComponent campo) {
+        fila(g, y, new JLabel(texto), campo);
+    }
+
+    private void fila(GridBagConstraints g, int y, JComponent etiqueta, JComponent campo) {
         g.gridy = y;
         g.gridwidth = 1;
         g.gridx = 0;
         g.weightx = 0;
         g.fill = GridBagConstraints.HORIZONTAL;
-        contenido.add(new JLabel(texto), g);
+        contenido.add(etiqueta, g);
 
         g.gridx = 1;
         g.weightx = 1;
@@ -274,7 +284,8 @@ public class PanelNuevaVenta extends JPanel {
                 btnCambiarCliente,
                 cmbPlanta,
                 cmbProducto,
-                txtToneladas,
+                cmbUnidadCantidad,
+                txtCantidad,
                 txtPrecio,
                 cmbTipoPago,
                 txtMontoPago,
@@ -550,7 +561,8 @@ public class PanelNuevaVenta extends JPanel {
                 && cmbProducto.getSelectedItem() != null
                 && cmbPlanta.getSelectedItem() != null;
         txtPrecio.setEnabled(listo);
-        txtToneladas.setEnabled(listo);
+        txtCantidad.setEnabled(listo);
+        cmbUnidadCantidad.setEnabled(listo);
         lblAyuda.setText(listo ? " "
                 : "Elige o agrega un cliente, una planta y un producto para capturar la cantidad y el precio.");
         actualizarEstadoPagos();
@@ -567,10 +579,13 @@ public class PanelNuevaVenta extends JPanel {
 
     private void recalcular() {
         BigDecimal precio = leerDecimal(txtPrecio);
-        BigDecimal toneladas = leerDecimal(txtToneladas);
-        boolean entradasValidas = precio != null && toneladas != null
-                && precio.signum() > 0 && toneladas.signum() > 0;
-        totalActual = entradasValidas ? Venta.calcularTotal(precio, toneladas) : BigDecimal.ZERO;
+        BigDecimal cantidad = leerDecimal(txtCantidad);
+        UnidadCantidad unidad = (UnidadCantidad) cmbUnidadCantidad.getSelectedItem();
+        boolean entradasValidas = precio != null && cantidad != null && unidad != null
+                && precio.signum() > 0 && cantidad.signum() > 0;
+        totalActual = entradasValidas
+                ? Venta.calcularTotal(precio, cantidad, unidad)
+                : BigDecimal.ZERO;
         totalCalculado = totalActual.signum() > 0;
         lblTotal.setText(MONEDA.format(totalActual));
         actualizarEstadoPagos();
@@ -606,12 +621,14 @@ public class PanelNuevaVenta extends JPanel {
 
     private boolean datosVentaCompletos() {
         BigDecimal precio = leerDecimal(txtPrecio);
-        BigDecimal toneladas = leerDecimal(txtToneladas);
+        BigDecimal cantidad = leerDecimal(txtCantidad);
+        UnidadCantidad unidad = (UnidadCantidad) cmbUnidadCantidad.getSelectedItem();
         return clienteSeleccionado != null
                 && cmbProducto.getSelectedItem() != null
                 && cmbPlanta.getSelectedItem() != null
                 && precio != null && precio.signum() > 0
-                && toneladas != null && toneladas.signum() > 0;
+                && cantidad != null && cantidad.signum() > 0
+                && unidad != null;
     }
 
     private BigDecimal totalPagado() {
@@ -666,7 +683,8 @@ public class PanelNuevaVenta extends JPanel {
         Producto producto = (Producto) cmbProducto.getSelectedItem();
         Planta planta = (Planta) cmbPlanta.getSelectedItem();
         BigDecimal precio = leerDecimal(txtPrecio);
-        BigDecimal toneladas = leerDecimal(txtToneladas);
+        BigDecimal cantidad = leerDecimal(txtCantidad);
+        UnidadCantidad unidad = (UnidadCantidad) cmbUnidadCantidad.getSelectedItem();
 
         if (cliente == null) {
             aviso("Selecciona un cliente existente o agrega uno nuevo.", txtCliente);
@@ -682,16 +700,21 @@ public class PanelNuevaVenta extends JPanel {
             cmbProducto.requestFocusInWindow();
             return;
         }
-        if (toneladas == null || toneladas.signum() <= 0) {
-            aviso("Escribe una cantidad válida y mayor a 0.", txtToneladas);
+        if (cantidad == null || cantidad.signum() <= 0) {
+            aviso("Escribe una cantidad válida y mayor a 0.", txtCantidad);
+            return;
+        }
+        if (unidad == null) {
+            aviso("Elige la unidad de la cantidad.", null);
+            cmbUnidadCantidad.requestFocusInWindow();
             return;
         }
         if (precio == null || precio.signum() <= 0) {
-            aviso("Escribe un precio unitario válido y mayor a 0.", txtPrecio);
+            aviso("Escribe un precio por tonelada válido y mayor a 0.", txtPrecio);
             return;
         }
         BigDecimal montoPagado = totalPagado();
-        BigDecimal saldoPendiente = Venta.calcularTotal(precio, toneladas).subtract(montoPagado);
+        BigDecimal saldoPendiente = Venta.calcularTotal(precio, cantidad, unidad).subtract(montoPagado);
         if (saldoPendiente.signum() != 0) {
             JOptionPane.showMessageDialog(this,
                     saldoPendiente.signum() > 0
@@ -711,7 +734,8 @@ public class PanelNuevaVenta extends JPanel {
             return;
         }
 
-        alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio, toneladas, listaDePagos()));
+        alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio,
+                cantidad, unidad, listaDePagos()));
         JOptionPane.showMessageDialog(this, "Venta guardada para " + cliente + ".");
         limpiarCampos();
         txtCliente.requestFocusInWindow();
@@ -739,7 +763,8 @@ public class PanelNuevaVenta extends JPanel {
         cmbProducto.setSelectedIndex(-1);
         cmbPlanta.setSelectedIndex(-1);
         txtPrecio.setText("");
-        txtToneladas.setText("");
+        txtCantidad.setText("");
+        cmbUnidadCantidad.setSelectedItem(UnidadCantidad.KG);
         txtMontoPago.setText("");
         modeloPagos.clear();
         recalcular();

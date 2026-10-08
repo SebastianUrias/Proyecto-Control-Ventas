@@ -3,6 +3,7 @@ package com.controlventas.model;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -23,5 +24,27 @@ class VentaTest {
     void redondeaTotalConHalfUp() {
         assertEquals(new BigDecimal("937.63"),
                 Venta.calcularTotal(new BigDecimal("3750.50"), new BigDecimal("250")));
+    }
+
+    @Test
+    void calculaTotalEnKilogramosConPrecioPorTonelada() {
+        assertEquals(new BigDecimal("1350.00"),
+                Venta.calcularTotal(new BigDecimal("4500"), new BigDecimal("300"), UnidadCantidad.KG));
+    }
+
+    @Test
+    void calculaTotalMultiplicandoPrecioPorTonelada() {
+        assertEquals(new BigDecimal("1350.00"),
+                Venta.calcularTotal(new BigDecimal("4500"), new BigDecimal("0.3"), UnidadCantidad.TN));
+    }
+
+    @Test
+    void ventaConConstructorAnteriorInterpretaCantidadComoKilogramos() {
+        Venta venta = new Venta(LocalDate.now(), new Cliente("Ana", "López", ""),
+                Producto.values()[0], Planta.values()[0], new BigDecimal("4500"),
+                new BigDecimal("300"));
+
+        assertEquals(new BigDecimal("1350.00"), venta.total());
+        assertEquals(new BigDecimal("0.3"), venta.toneladas());
     }
 }
