@@ -8,6 +8,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -23,9 +24,10 @@ final class ReportePdf {
     private static final NumberFormat MONEDA =
             NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"));
     private static final float MARGEN = 36;
-    private static final float[] ANCHOS = {54, 142, 82, 112, 100, 105, 105};
+    private static final float[] ANCHOS = {54, 115, 106, 90, 68, 92, 85, 110};
     private static final String[] ENCABEZADOS = {
-            "Fecha", "Cliente", "Telefono", "Planta", "Producto", "Total vendido", "Pagado"
+            "Fecha", "Nombre", "Planta", "Producto", "Cantidad", "Precio unitario", "Total",
+            "Método de pago"
     };
 
     private ReportePdf() { }
@@ -41,11 +43,15 @@ final class ReportePdf {
                 List<String> celdas = List.of(
                         FECHA.format(venta.fecha()),
                         venta.cliente().toString(),
-                        venta.cliente().telefono().isBlank() ? "Sin telefono" : venta.cliente().telefono(),
                         venta.planta().toString(),
                         venta.producto().toString(),
+                        venta.cantidad().stripTrailingZeros().toPlainString() + " " + venta.unidadCantidad(),
+                        moneda(venta.precioTonelada()) + " / Tn",
                         moneda(venta.total()),
-                        moneda(venta.totalPagado()));
+                        venta.pagos().isEmpty() ? "Sin pago" : venta.pagos().stream()
+                                .map(pago -> pago.tipo().toString())
+                                .distinct()
+                                .collect(Collectors.joining(", ")));
                 escritor.fila(celdas, periodo, filtro);
             }
             escritor.resumen(ventas, periodo, filtro);

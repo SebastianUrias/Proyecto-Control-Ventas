@@ -3,7 +3,9 @@ com\controlventas\Main.class
 com\controlventas\ui\ReportePdf.class
 com\controlventas\ui\PanelNuevaVenta$2.class
 com\controlventas\model\TipoPago.class
+com\controlventas\model\UnidadCantidad.class
 com\controlventas\ui\PanelNuevaVenta$9.class
+com\controlventas\ui\DialogoNuevoCliente.class
 com\controlventas\model\Planta.class
 com\controlventas\ui\PanelNuevaVenta$10.class
 com\controlventas\ui\PanelNuevaVenta.class
@@ -11,6 +13,7 @@ com\controlventas\ui\Estilo.class
 com\controlventas\ui\ReportePdf$Escritor.class
 com\controlventas\ui\PanelNuevaVenta$4.class
 com\controlventas\ui\PanelReportes$1.class
+com\controlventas\ui\DialogoNuevoCliente$2.class
 com\controlventas\ui\PanelConsultar.class
 com\controlventas\ui\PanelNuevaVenta$13.class
 com\controlventas\ui\PanelReportes.class
@@ -25,6 +28,7 @@ com\controlventas\ui\PanelNuevaVenta$1.class
 com\controlventas\ui\PanelNuevaVenta$5.class
 com\controlventas\ui\PanelNuevaVenta$14.class
 com\controlventas\ui\PanelConsultar$1.class
+com\controlventas\ui\DialogoNuevoCliente$1.class
 com\controlventas\ui\PanelNuevaVenta$3.class
 com\controlventas\ui\PanelNuevaVenta$12.class
 com\controlventas\model\Pago.class
