@@ -68,6 +68,7 @@ public class PanelNuevaVenta extends JPanel {
 
     private final List<Cliente> clientes;
     private final Consumer<Venta> alGuardar;
+    private final Consumer<Cliente> alCrearCliente;
     private final JPanel contenido = new JPanel(new GridBagLayout());
     private final JTextField txtCliente = new JTextField(24);
     private final JButton btnAgregarCliente = new JButton("Agregar cliente");
@@ -96,8 +97,14 @@ public class PanelNuevaVenta extends JPanel {
     private Cliente clienteSeleccionado;
 
     public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar) {
+        this(clientes, alGuardar, clientes::add);
+    }
+
+    public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar,
+                           Consumer<Cliente> alCrearCliente) {
         this.clientes = clientes;
         this.alGuardar = alGuardar;
+        this.alCrearCliente = alCrearCliente;
 
         aplicarFiltro(txtCliente, FORMATO_NOMBRE);
         aplicarFiltro(txtPrecio, FORMATO_NUMERO);
@@ -497,7 +504,7 @@ public class PanelNuevaVenta extends JPanel {
         }
 
         DialogoNuevoCliente dialogo = new DialogoNuevoCliente(
-                SwingUtilities.getWindowAncestor(this), clientes);
+                SwingUtilities.getWindowAncestor(this), clientes, alCrearCliente);
         dialogo.setVisible(true);
         Cliente cliente = dialogo.clienteCreado();
         if (cliente == null) {
@@ -734,8 +741,15 @@ public class PanelNuevaVenta extends JPanel {
             return;
         }
 
-        alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio,
-                cantidad, unidad, listaDePagos()));
+        try {
+            alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio,
+                    cantidad, unidad, listaDePagos()));
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this,
+                    "No se pudo guardar la venta. Lo capturado sigue en pantalla.\n" + e.getMessage(),
+                    "Error al guardar", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         JOptionPane.showMessageDialog(this, "Venta guardada para " + cliente + ".");
         limpiarCampos();
         txtCliente.requestFocusInWindow();

@@ -9,6 +9,7 @@ import java.awt.Window;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 import javax.swing.AbstractAction;
@@ -33,15 +34,17 @@ final class DialogoNuevoCliente extends JDialog {
     private static final Pattern FORMATO_CELULAR = Pattern.compile("[0-9]{0,10}");
 
     private final List<Cliente> clientes;
+    private final Consumer<Cliente> alCrear;
     private final JTextField txtCelular = new JTextField(18);
     private final JTextField txtNombre = new JTextField(18);
     private final JTextField txtApellidoPaterno = new JTextField(18);
     private final JTextField txtApellidoMaterno = new JTextField(18);
     private Cliente clienteCreado;
 
-    DialogoNuevoCliente(Window propietario, List<Cliente> clientes) {
+    DialogoNuevoCliente(Window propietario, List<Cliente> clientes, Consumer<Cliente> alCrear) {
         super(propietario, "Agregar cliente", ModalityType.APPLICATION_MODAL);
         this.clientes = clientes;
+        this.alCrear = alCrear;
 
         aplicarFiltro(txtCelular, FORMATO_CELULAR);
         aplicarFiltro(txtNombre, FORMATO_NOMBRE);
@@ -160,8 +163,16 @@ final class DialogoNuevoCliente extends JDialog {
             return;
         }
 
-        clienteCreado = new Cliente(nombre, paterno, materno, celular);
-        clientes.add(clienteCreado);
+        Cliente nuevo = new Cliente(nombre, paterno, materno, celular);
+        try {
+            alCrear.accept(nuevo);
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this,
+                    "No se pudo guardar el cliente.\n" + e.getMessage(),
+                    "Error al guardar", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        clienteCreado = nuevo;
         dispose();
     }
 
