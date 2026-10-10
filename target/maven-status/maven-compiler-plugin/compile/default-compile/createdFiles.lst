@@ -13,6 +13,7 @@ com\controlventas\ui\Estilo.class
 com\controlventas\ui\ReportePdf$Escritor.class
 com\controlventas\ui\PanelNuevaVenta$4.class
 com\controlventas\ui\PanelReportes$1.class
+com\controlventas\datos\RepositorioSqlite.class
 com\controlventas\ui\DialogoNuevoCliente$2.class
 com\controlventas\ui\PanelConsultar.class
 com\controlventas\ui\PanelNuevaVenta$13.class
@@ -20,10 +21,12 @@ com\controlventas\ui\PanelReportes.class
 com\controlventas\model\Producto.class
 com\controlventas\model\Venta.class
 com\controlventas\ui\VentanaPrincipal.class
+com\controlventas\datos\BaseDatos.class
 com\controlventas\ui\PanelNuevaVenta$8.class
 com\controlventas\model\Cliente.class
 com\controlventas\ui\PanelNuevaVenta$11.class
 com\controlventas\ui\PanelNuevaVenta$6.class
+com\controlventas\datos\ErrorBaseDatos.class
 com\controlventas\ui\PanelNuevaVenta$1.class
 com\controlventas\ui\PanelNuevaVenta$5.class
 com\controlventas\ui\PanelNuevaVenta$14.class
