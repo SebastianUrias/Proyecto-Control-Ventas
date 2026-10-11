@@ -8,6 +8,7 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.FocusAdapter;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -75,10 +77,13 @@ public class PanelNuevaVenta extends JPanel {
 
     private final List<Cliente> clientes;
     private final Consumer<Venta> alGuardar;
+    private final Predicate<String> numeroReciboExiste;
     private final JPanel contenido = new JPanel(new GridBagLayout());
+    private final JPanel accionesCliente = new JPanel(new GridLayout(2, 1, 0, 6));
     private final JTextField txtNumeroRecibo = new JTextField(18);
     private final JTextField txtFecha = new JTextField(10);
     private final JTextField txtCliente = new JTextField(24);
+    private final JButton btnLimpiar = new JButton("Limpiar");
     private final JButton btnCambiarCliente = new JButton("Cambiar");
     private final DefaultListModel<Object> modeloSugerencias = new DefaultListModel<>();
     private final JList<Object> listaSugerencias = new JList<>(modeloSugerencias);
@@ -96,8 +101,7 @@ public class PanelNuevaVenta extends JPanel {
     private final DefaultListModel<Pago> modeloPagos = new DefaultListModel<>();
     private final JList<Pago> listaPagos = new JList<>(modeloPagos);
     private final JLabel lblSaldo = new JLabel("Completa cantidad y precio unitario para registrar pagos.");
-    private final JButton btnPagarSaldo = new JButton("Pagar saldo restante");
-    private final JButton btnAnadirFormaDePago = new JButton("Añadir forma de pago");
+    private final JButton btnAnadirFormaDePago = new JButton("Añadir pago");
     private final JButton btnQuitarPago = new JButton("Quitar pago");
     private final JButton btnGuardar = new JButton("Guardar venta");
     private BigDecimal totalActual = BigDecimal.ZERO;
@@ -107,14 +111,21 @@ public class PanelNuevaVenta extends JPanel {
     private BigDecimal montoSugerido;
 
     public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar) {
-        this(clientes, alGuardar, () -> null);
+        this(clientes, alGuardar, () -> null, numero -> false);
     }
 
     public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar,
                            Supplier<Cliente> alAgregarCliente) {
+        this(clientes, alGuardar, alAgregarCliente, numero -> false);
+    }
+
+    public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar,
+                           Supplier<Cliente> alAgregarCliente,
+                           Predicate<String> numeroReciboExiste) {
         this.clientes = clientes;
         this.alGuardar = alGuardar;
         this.alAgregarCliente = alAgregarCliente;
+        this.numeroReciboExiste = numeroReciboExiste;
 
         aplicarFiltro(txtCliente, FORMATO_NOMBRE);
         aplicarFiltro(txtNumeroRecibo, FORMATO_RECIBO);
@@ -169,14 +180,18 @@ public class PanelNuevaVenta extends JPanel {
         fila(g, 0, "Número de recibo:", txtNumeroRecibo);
         fila(g, 1, "Fecha (día-mes-año):", txtFecha);
         fila(g, 2, "Cliente:", txtCliente);
+        accionesCliente.setOpaque(false);
+        btnLimpiar.addActionListener(e -> limpiarCampos());
+        accionesCliente.add(btnLimpiar);
         btnCambiarCliente.setToolTipText("Quitar el cliente seleccionado y elegir otro");
         btnCambiarCliente.setVisible(false);
         btnCambiarCliente.addActionListener(e -> cambiarClienteSeleccionado());
+        accionesCliente.add(btnCambiarCliente);
         g.gridx = 2;
         g.gridy = 2;
         g.weightx = 0;
         g.fill = GridBagConstraints.NONE;
-        contenido.add(btnCambiarCliente, g);
+        contenido.add(accionesCliente, g);
         fila(g, 3, "Planta:", cmbPlanta);
         fila(g, 4, "Producto:", cmbProducto);
 
@@ -211,7 +226,6 @@ public class PanelNuevaVenta extends JPanel {
         txtCantidad.getDocument().addDocumentListener(calcular);
         cmbUnidadCantidad.addActionListener(e -> recalcular());
         btnAnadirFormaDePago.addActionListener(e -> agregarPago());
-        btnPagarSaldo.addActionListener(e -> sugerirSaldoRestante());
         btnQuitarPago.addActionListener(e -> quitarPago());
         listaPagos.addListSelectionListener(e -> actualizarEstadoPagos());
         cmbTipoPago.addFocusListener(new FocusAdapter() {
@@ -286,7 +300,7 @@ public class PanelNuevaVenta extends JPanel {
         g.weightx = 1;
         captura.add(btnAnadirFormaDePago, g);
         g.gridy = 3;
-        captura.add(btnPagarSaldo, g);
+        captura.add(lblSaldo, g);
         panel.add(captura, BorderLayout.NORTH);
 
         listaPagos.setFont(Estilo.NORMAL);
@@ -306,7 +320,6 @@ public class PanelNuevaVenta extends JPanel {
         panel.add(pagosScroll, BorderLayout.CENTER);
 
         JPanel resumen = new JPanel(new BorderLayout(8, 8));
-        resumen.add(lblSaldo, BorderLayout.CENTER);
         resumen.add(btnQuitarPago, BorderLayout.SOUTH);
         panel.add(resumen, BorderLayout.SOUTH);
         return panel;
@@ -626,6 +639,8 @@ public class PanelNuevaVenta extends JPanel {
     private void establecerIdentidadEditable(boolean editable) {
         txtCliente.setEditable(editable);
         btnCambiarCliente.setVisible(!editable);
+        accionesCliente.revalidate();
+        accionesCliente.repaint();
     }
 
     private void seleccionarCliente(Cliente cliente) {
@@ -720,7 +735,6 @@ public class PanelNuevaVenta extends JPanel {
         cmbTipoPago.setEnabled(ventaCompleta);
         txtMontoPago.setEnabled(ventaCompleta);
         listaPagos.setEnabled(ventaCompleta);
-        btnPagarSaldo.setEnabled(puedeAgregarPago);
         btnAnadirFormaDePago.setEnabled(puedeAgregarPago);
         btnQuitarPago.setEnabled(ventaCompleta && listaPagos.getSelectedIndex() >= 0);
 
@@ -732,10 +746,8 @@ public class PanelNuevaVenta extends JPanel {
             lblSaldo.setText("El total debe ser mayor a $0.00 para registrar pagos.");
         } else if (saldo.signum() < 0) {
             lblSaldo.setText("Pagos exceden el total por " + MONEDA.format(saldo.negate()));
-        } else if (saldo.signum() == 0) {
-            lblSaldo.setText("Pagado: " + MONEDA.format(totalActual));
         } else {
-            lblSaldo.setText("Falta pagar: " + MONEDA.format(saldo));
+            lblSaldo.setText("Saldo restante: " + MONEDA.format(saldo));
         }
 
         btnGuardar.setEnabled(datosVentaCompletos()
@@ -782,17 +794,6 @@ public class PanelNuevaVenta extends JPanel {
                 txtMontoPago.setText("");
             }
         }
-    }
-
-    private void sugerirSaldoRestante() {
-        BigDecimal saldo = totalActual.subtract(totalPagado());
-        if (saldo.signum() <= 0) {
-            return;
-        }
-        montoSugerido = saldo.setScale(2, RoundingMode.HALF_UP);
-        txtMontoPago.setText(montoSugerido.toPlainString());
-        txtMontoPago.requestFocusInWindow();
-        txtMontoPago.selectAll();
     }
 
     private void agregarPago() {
@@ -846,6 +847,13 @@ public class PanelNuevaVenta extends JPanel {
         LocalDate fecha = leerFecha();
         if (numeroRecibo.isEmpty()) {
             aviso("Escribe el número de recibo.", txtNumeroRecibo);
+            return;
+        }
+        if (numeroReciboExiste.test(numeroRecibo)) {
+            JOptionPane.showMessageDialog(this, "El número de recibo ya existe.",
+                    "Número de recibo duplicado", JOptionPane.WARNING_MESSAGE);
+            txtNumeroRecibo.requestFocusInWindow();
+            txtNumeroRecibo.selectAll();
             return;
         }
         if (fecha == null) {
@@ -920,6 +928,10 @@ public class PanelNuevaVenta extends JPanel {
         txtCliente.requestFocusInWindow();
     }
 
+    static boolean numeroReciboRegistrado(List<Venta> ventas, String numeroRecibo) {
+        return ventas.stream().anyMatch(venta -> venta.numeroRecibo().equals(numeroRecibo));
+    }
+
     private String resumenPagosCapturados() {
         List<String> resumen = new ArrayList<>(modeloPagos.size());
         for (int i = 0; i < modeloPagos.size(); i++) {
@@ -938,7 +950,9 @@ public class PanelNuevaVenta extends JPanel {
     private void limpiarCampos() {
         txtNumeroRecibo.setText("");
         txtFecha.setText(fechaDeHoy());
+        popupSugerencias.setVisible(false);
         clienteSeleccionado = null;
+        montoSugerido = null;
         establecerIdentidadEditable(true);
         txtCliente.setText("");
         cmbProducto.setSelectedIndex(-1);
@@ -946,8 +960,10 @@ public class PanelNuevaVenta extends JPanel {
         txtPrecio.setText("");
         txtCantidad.setText("");
         cmbUnidadCantidad.setSelectedItem(UnidadCantidad.KG);
+        cmbTipoPago.setSelectedIndex(0);
         txtMontoPago.setText("");
         modeloPagos.clear();
+        listaPagos.clearSelection();
         recalcular();
         actualizarEstado();
     }

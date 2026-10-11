@@ -98,6 +98,19 @@ class RepositorioSqliteTest {
     }
 
     @Test
+    void guardaNombresDeClientesEnMayusculasAunqueSeCapturenEnMinusculas() {
+        RepositorioSqlite repo = new RepositorioSqlite(BaseDatos.abrir(archivo));
+        Cliente ana = new Cliente("ana", "ruiz", "pérez", "6670000000");
+
+        repo.guardarCliente(ana);
+
+        assertEquals("ANA RUIZ PÉREZ", ana.toString());
+        Cliente guardado = new RepositorioSqlite(BaseDatos.abrir(archivo))
+                .cargarClientes().get(0);
+        assertEquals("ANA RUIZ PÉREZ", guardado.toString());
+    }
+
+    @Test
     void noPermiteDosClientesConElMismoNombre() {
         BaseDatos bd = BaseDatos.abrir(archivo);
         new RepositorioSqlite(bd).guardarCliente(new Cliente("Ana", "Ruiz", "", "6670000000"));
@@ -273,17 +286,17 @@ class RepositorioSqliteTest {
         Cliente juan = new Cliente("Juan", "Pérez", "López", "6671234567");
         repo.guardarVenta(ventaDeEjemplo(juan));
 
-        repo.modificarCliente(juan, "Juana", "Pérez", "Soto", "6679999999");
+        repo.modificarCliente(juan, "juana", "pérez", "soto", "6679999999");
 
-        assertEquals("Juana Pérez Soto", juan.toString());       // el objeto en memoria también cambió
+        assertEquals("JUANA PÉREZ SOTO", juan.toString());       // el objeto en memoria también cambió
         RepositorioSqlite reabierto = new RepositorioSqlite(BaseDatos.abrir(archivo));
         List<Cliente> clientes = reabierto.cargarClientes();
         List<Venta> ventas = reabierto.cargarVentas();
         assertEquals(1, clientes.size());
-        assertEquals("Juana Pérez Soto", clientes.get(0).toString());
+        assertEquals("JUANA PÉREZ SOTO", clientes.get(0).toString());
         assertEquals("6679999999", clientes.get(0).telefono());
         assertEquals(1, ventas.size());
-        assertEquals("Juana Pérez Soto", ventas.get(0).cliente().toString());
+        assertEquals("JUANA PÉREZ SOTO", ventas.get(0).cliente().toString());
         assertEquals(1, contar(bd, "cliente"));
     }
 
@@ -299,7 +312,7 @@ class RepositorioSqliteTest {
                 () -> repo.modificarCliente(juan, "Ana", "Ruiz", "", "6671234567"));
         assertTrue(error.getMessage().contains("modificar"));
 
-        assertEquals("Juan Pérez López", juan.toString());       // en memoria sigue igual
+        assertEquals("JUAN PÉREZ LÓPEZ", juan.toString());       // en memoria sigue igual
         assertEquals(2, new RepositorioSqlite(BaseDatos.abrir(archivo)).cargarClientes().size());
     }
 

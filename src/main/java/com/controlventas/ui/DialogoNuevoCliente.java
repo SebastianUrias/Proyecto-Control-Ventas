@@ -202,21 +202,8 @@ final class DialogoNuevoCliente extends JDialog {
         dispose();
     }
 
-    private static String normalizarNombre(String texto) {
-        String limpio = texto.trim().replaceAll("\\s+", " ").toLowerCase(LOCALE_MX);
-        if (limpio.isEmpty()) {
-            return "";
-        }
-
-        StringBuilder resultado = new StringBuilder();
-        for (String palabra : limpio.split(" ")) {
-            if (!resultado.isEmpty()) {
-                resultado.append(' ');
-            }
-            resultado.append(palabra.substring(0, 1).toUpperCase(LOCALE_MX))
-                    .append(palabra.substring(1));
-        }
-        return resultado.toString();
+    static String normalizarNombre(String texto) {
+        return texto.trim().replaceAll("\\s+", " ").toUpperCase(LOCALE_MX);
     }
 
     private static String clave(String texto) {

@@ -69,7 +69,7 @@ public class VentanaPrincipal extends JFrame {
                 }, () -> {
                     mostrarVista("clientes");
                     return panelClientes.agregarCliente();
-                });
+                }, numeroRecibo -> PanelNuevaVenta.numeroReciboRegistrado(ventas, numeroRecibo));
 
         eliminarVenta = new PanelEliminarVenta(ventas, venta -> {
             repositorio.eliminarVenta(venta);

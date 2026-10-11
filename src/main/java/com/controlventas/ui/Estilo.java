@@ -49,10 +49,14 @@ public class Estilo {
     }
 
     public static void estilizarEncabezadoTabla(JTable tabla) {
+        estilizarEncabezadoTabla(tabla, AZUL_OSCURO, Color.WHITE);
+    }
+
+    public static void estilizarEncabezadoTabla(JTable tabla, Color fondo, Color texto) {
         var encabezado = tabla.getTableHeader();
         encabezado.setOpaque(true);
-        encabezado.setBackground(AZUL_OSCURO);
-        encabezado.setForeground(Color.WHITE);
+        encabezado.setBackground(fondo);
+        encabezado.setForeground(texto);
         encabezado.setFont(encabezado.getFont().deriveFont(Font.BOLD));
         encabezado.setDefaultRenderer(new DefaultTableCellRenderer() {
             @Override
@@ -62,8 +66,8 @@ public class Estilo {
                 super.getTableCellRendererComponent(
                         tabla, valor, seleccionado, tieneFoco, fila, columna);
                 setOpaque(true);
-                setBackground(AZUL_OSCURO);
-                setForeground(Color.WHITE);
+                setBackground(fondo);
+                setForeground(texto);
                 setFont(encabezado.getFont().deriveFont(Font.BOLD));
                 setHorizontalAlignment(SwingConstants.LEFT);
                 setBorder(UIManager.getBorder("TableHeader.cellBorder"));

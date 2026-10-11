@@ -67,6 +67,7 @@ public class PanelEliminarVenta extends JPanel {
         tabla.setRowHeight(34);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.getTableHeader().setReorderingAllowed(false);
+        Estilo.estilizarEncabezadoTabla(tabla, Estilo.FONDO, Estilo.AZUL_OSCURO);
         JScrollPane scroll = new JScrollPane(tabla);
         scroll.setPreferredSize(new Dimension(800, 300));
         add(scroll, BorderLayout.CENTER);

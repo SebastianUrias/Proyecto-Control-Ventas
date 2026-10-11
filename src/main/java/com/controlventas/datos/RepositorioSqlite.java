@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import com.controlventas.model.Cliente;
@@ -110,18 +111,26 @@ public final class RepositorioSqlite {
 
     /** Crea el cliente, o si ya estaba guardado actualiza su teléfono. */
     public void guardarCliente(Cliente cliente) {
+        String nombre = mayusculas(cliente.nombre());
+        String apellidoPaterno = mayusculas(cliente.apellidoPaterno());
+        String apellidoMaterno = mayusculas(cliente.apellidoMaterno());
         try (Connection con = bd.conectar()) {
             Long id = idDe(cliente);
             if (id != null) {
                 try (PreparedStatement ps = con.prepareStatement(
-                        "UPDATE cliente SET telefono = ? WHERE id = ?")) {
-                    ps.setString(1, cliente.telefono());
-                    ps.setLong(2, id);
+                        "UPDATE cliente SET nombre = ?, apellido_paterno = ?, "
+                                + "apellido_materno = ?, telefono = ? WHERE id = ?")) {
+                    ps.setString(1, nombre);
+                    ps.setString(2, apellidoPaterno);
+                    ps.setString(3, apellidoMaterno);
+                    ps.setString(4, cliente.telefono());
+                    ps.setLong(5, id);
                     ps.executeUpdate();
                 }
             } else {
                 registrar(cliente, insertarCliente(con, cliente));
             }
+            cliente.modificar(nombre, apellidoPaterno, apellidoMaterno, cliente.telefono());
         } catch (SQLException e) {
             throw new ErrorBaseDatos("No se pudo guardar el cliente " + cliente, e);
         }
@@ -137,12 +146,15 @@ public final class RepositorioSqlite {
         if (id == null) {
             throw new ErrorBaseDatos("El cliente " + cliente + " no está guardado en la base de datos.");
         }
+        String nombreMayusculas = mayusculas(nombre);
+        String paternoMayusculas = mayusculas(apellidoPaterno);
+        String maternoMayusculas = mayusculas(apellidoMaterno);
         String sql = "UPDATE cliente SET nombre = ?, apellido_paterno = ?, apellido_materno = ?, "
                 + "telefono = ? WHERE id = ?";
         try (Connection con = bd.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, nombre.trim());
-            ps.setString(2, apellidoPaterno.trim());
-            ps.setString(3, apellidoMaterno.trim());
+            ps.setString(1, nombreMayusculas);
+            ps.setString(2, paternoMayusculas);
+            ps.setString(3, maternoMayusculas);
             ps.setString(4, telefono.trim());
             ps.setLong(5, id);
             if (ps.executeUpdate() != 1) {
@@ -151,7 +163,7 @@ public final class RepositorioSqlite {
         } catch (SQLException e) {
             throw new ErrorBaseDatos("No se pudo modificar el cliente " + cliente, e);
         }
-        cliente.modificar(nombre, apellidoPaterno, apellidoMaterno, telefono);
+        cliente.modificar(nombreMayusculas, paternoMayusculas, maternoMayusculas, telefono);
     }
 
     /** Elimina un cliente que no tenga ventas. Si tiene, hay que eliminar primero sus ventas. */
@@ -197,6 +209,7 @@ public final class RepositorioSqlite {
                 insertarPagos(con, ventaId, venta.pagos());
                 con.commit();
                 if (idConocido == null) {
+                    normalizarMayusculas(venta.cliente());
                     registrar(venta.cliente(), clienteId);   // solo después de confirmar
                 }
                 idsPorVenta.put(venta, ventaId);
@@ -255,13 +268,22 @@ public final class RepositorioSqlite {
         String sql = "INSERT INTO cliente (nombre, apellido_paterno, apellido_materno, telefono) "
                 + "VALUES (?, ?, ?, ?)";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, cliente.nombre());
-            ps.setString(2, cliente.apellidoPaterno());
-            ps.setString(3, cliente.apellidoMaterno());
+            ps.setString(1, mayusculas(cliente.nombre()));
+            ps.setString(2, mayusculas(cliente.apellidoPaterno()));
+            ps.setString(3, mayusculas(cliente.apellidoMaterno()));
             ps.setString(4, cliente.telefono());
             ps.executeUpdate();
             return ultimoId(con);
         }
+    }
+
+    private static String mayusculas(String texto) {
+        return texto.trim().toUpperCase(Locale.forLanguageTag("es-MX"));
+    }
+
+    private static void normalizarMayusculas(Cliente cliente) {
+        cliente.modificar(mayusculas(cliente.nombre()), mayusculas(cliente.apellidoPaterno()),
+                mayusculas(cliente.apellidoMaterno()), cliente.telefono());
     }
 
     private static long insertarVenta(Connection con, Venta venta, long clienteId) throws SQLException {

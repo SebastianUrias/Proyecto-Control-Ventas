@@ -28,8 +28,10 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 
 import com.controlventas.model.Cliente;
+import com.controlventas.model.Pago;
 import com.controlventas.model.Planta;
 import com.controlventas.model.Producto;
+import com.controlventas.model.TipoPago;
 import com.controlventas.model.Venta;
 
 public class PanelReportes extends JPanel {
@@ -49,8 +51,8 @@ public class PanelReportes extends JPanel {
     private final JComboBox<String> cmbAsesor =
             new JComboBox<>(new String[]{"Gaspar Angulo Cazarez"});
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new Object[]{"Número de recibo", "Fecha", "Cliente", "Teléfono", "Planta",
-                    "Producto", "Cantidad", "Total vendido"}, 0) {
+            new Object[]{"Núm. recibo", "Fecha", "Nombre", "Planta", "Producto", "Cantidad",
+                    "Precio unitario", "Total", "Método de pago"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable tabla = new JTable(modelo);
@@ -169,16 +171,25 @@ public class PanelReportes extends JPanel {
                     venta.numeroRecibo(),
                     venta.fecha().format(FECHA),
                     venta.cliente().toString(),
-                    venta.cliente().telefono(),
                     venta.planta().toString(),
                     venta.producto().toString(),
                     venta.toneladas().stripTrailingZeros().toPlainString() + " Tn",
-                    MONEDA.format(venta.total())
+                    MONEDA.format(venta.precioTonelada()) + " / Tn",
+                    MONEDA.format(venta.total()),
+                    metodosDePago(venta.pagos())
             });
             totalPagado = totalPagado.add(venta.totalPagado());
         }
         lblResumen.setText(resultados.size() + (resultados.size() == 1 ? " venta" : " ventas")
                 + " — Total pagado: " + MONEDA.format(totalPagado));
+    }
+
+    private static String metodosDePago(List<Pago> pagos) {
+        return pagos.isEmpty() ? "Sin pago" : pagos.stream()
+                .map(Pago::tipo)
+                .map(TipoPago::toString)
+                .distinct()
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     static List<Venta> filtrarVentas(List<Venta> ventas, String periodo, Object valor) {
