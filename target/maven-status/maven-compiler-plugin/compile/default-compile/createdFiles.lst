@@ -47,5 +47,7 @@ com\controlventas\datos\ErrorBaseDatos.class
 com\controlventas\ui\PanelNuevaVenta$1.class
 com\controlventas\ui\PanelNuevaVenta$5.class
 com\controlventas\ui\PanelNuevaVenta$14.class
+com\controlventas\ui\PanelInicio$3.class
 com\controlventas\ui\DialogoNuevoCliente$1.class
 com\controlventas\ui\PanelEliminarVenta.class
+com\controlventas\ui\PanelNuevaVenta$OpcionSugerencia.class

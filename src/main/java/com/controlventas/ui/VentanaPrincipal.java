@@ -15,9 +15,7 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JMenuItem;
 import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
 
 import com.controlventas.datos.RepositorioSqlite;
 import com.controlventas.model.Cliente;
@@ -97,7 +95,7 @@ public class VentanaPrincipal extends JFrame {
         JPanel navegacion = new JPanel(new FlowLayout(FlowLayout.RIGHT, 7, 0));
         navegacion.setOpaque(false);
         agregarBotonNavegacion(navegacion, "Inicio", "inicio");
-        agregarMenuVentas(navegacion);
+        agregarBotonNavegacion(navegacion, "Eliminar venta", "eliminar");
         agregarBotonNavegacion(navegacion, "Clientes", "clientes");
         agregarBotonNavegacion(navegacion, "Reportes", "reportes");
         barra.add(navegacion, BorderLayout.EAST);
@@ -111,30 +109,6 @@ public class VentanaPrincipal extends JFrame {
         hero.add(titulo, BorderLayout.CENTER);
         encabezado.add(hero, BorderLayout.CENTER);
         return encabezado;
-    }
-
-    private void agregarMenuVentas(JPanel barra) {
-        JButton boton = new JButton("Venta \u25be");
-        boton.setForeground(Estilo.AZUL_FUERTE);
-        boton.setBackground(Color.WHITE);
-        boton.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        boton.setBorder(BorderFactory.createEmptyBorder(8, 6, 8, 6));
-        boton.setMargin(new Insets(0, 0, 0, 0));
-        boton.setFocusPainted(false);
-        boton.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        boton.setVerticalAlignment(javax.swing.SwingConstants.CENTER);
-
-        JPopupMenu menu = new JPopupMenu();
-        JMenuItem nuevaVentaItem = new JMenuItem("Nueva venta");
-        nuevaVentaItem.addActionListener(e -> mostrarVista("venta"));
-        JMenuItem eliminarVentaItem = new JMenuItem("Eliminar venta");
-        eliminarVentaItem.addActionListener(e -> mostrarVista("eliminar"));
-        menu.add(nuevaVentaItem);
-        menu.add(eliminarVentaItem);
-        boton.addActionListener(e -> menu.show(boton, 0, boton.getHeight()));
-
-        botonesNavegacion.put("ventas", boton);
-        barra.add(boton);
     }
 
     private void agregarBotonNavegacion(JPanel barra, String titulo, String vista) {
@@ -156,8 +130,7 @@ public class VentanaPrincipal extends JFrame {
         String vistaContenedor = "venta".equals(vista) ? "inicio" : vista;
         ((CardLayout) vistas.getLayout()).show(vistas, vistaContenedor);
         botonesNavegacion.forEach((id, boton) -> {
-            boolean seleccionado = id.equals(vista)
-                    || id.equals("ventas") && ("venta".equals(vista) || "eliminar".equals(vista));
+            boolean seleccionado = id.equals(vista);
             boton.setBackground(seleccionado ? Estilo.AMARILLO : Color.WHITE);
             boton.setForeground(Estilo.AZUL_FUERTE);
         });
