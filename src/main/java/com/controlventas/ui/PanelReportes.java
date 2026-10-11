@@ -183,6 +183,8 @@ public class PanelReportes extends JPanel {
 
     static List<Venta> filtrarVentas(List<Venta> ventas, String periodo, Object valor) {
         LocalDate hoy = LocalDate.now();
+        Object valorAplicado = valor instanceof String texto
+                && (texto.isBlank() || TODOS.equals(texto)) ? null : valor;
         LocalDate desde = switch (periodo) {
             case "Últimos 15 días" -> hoy.minusDays(14);
             case "Últimos 30 días" -> hoy.minusDays(29);
@@ -194,16 +196,16 @@ public class PanelReportes extends JPanel {
             if (desde != null && (venta.fecha().isBefore(desde) || venta.fecha().isAfter(hoy))) {
                 continue;
             }
-            if (valor instanceof Planta planta && venta.planta() != planta) {
+            if (valorAplicado instanceof Planta planta && venta.planta() != planta) {
                 continue;
             }
-            if (valor instanceof Producto producto && venta.producto() != producto) {
+            if (valorAplicado instanceof Producto producto && venta.producto() != producto) {
                 continue;
             }
-            if (valor instanceof Cliente cliente && !venta.cliente().equals(cliente)) {
+            if (valorAplicado instanceof Cliente cliente && !venta.cliente().equals(cliente)) {
                 continue;
             }
-            if (valor instanceof String clienteBuscado
+            if (valorAplicado instanceof String clienteBuscado
                     && !AyudasUi.clave(venta.cliente().toString())
                             .contains(AyudasUi.clave(clienteBuscado))) {
                 continue;

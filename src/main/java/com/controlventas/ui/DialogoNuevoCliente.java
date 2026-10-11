@@ -77,9 +77,10 @@ final class DialogoNuevoCliente extends JDialog {
         g.fill = GridBagConstraints.HORIZONTAL;
         g.gridx = 0;
         g.gridy = 0;
-        campos.add(new JLabel("Celular:"), g);
+        campos.add(new JLabel("Telefono: "), g);
         g.gridx = 1;
         g.weightx = 1;
+        txtCelular.setToolTipText("Puedes dejarlo vacío y agregarlo después.");
         campos.add(txtCelular, g);
         agregarCampo(campos, g, 1, "Nombre:", txtNombre);
         agregarCampo(campos, g, 2, "Apellido paterno:", txtApellidoPaterno);
@@ -159,8 +160,8 @@ final class DialogoNuevoCliente extends JDialog {
         String nombre = normalizarNombre(txtNombre.getText());
         String paterno = normalizarNombre(txtApellidoPaterno.getText());
         String materno = normalizarNombre(txtApellidoMaterno.getText());
-        if (!celular.matches("[0-9]{10}")) {
-            JOptionPane.showMessageDialog(this, "Escribe un celular de exactamente 10 dígitos.",
+        if (!celular.isEmpty() && !celular.matches("[0-9]{10}")) {
+            JOptionPane.showMessageDialog(this, "Si agregas el celular, debe tener exactamente 10 dígitos.",
                     "Celular inválido", JOptionPane.WARNING_MESSAGE);
             txtCelular.requestFocusInWindow();
             return;

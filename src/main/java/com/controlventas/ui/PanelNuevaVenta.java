@@ -69,7 +69,6 @@ public class PanelNuevaVenta extends JPanel {
     private static final Pattern FORMATO_NOMBRE = Pattern.compile("[\\p{L}\\p{M} '\\u2019-]*");
     private static final Pattern FORMATO_NUMERO = Pattern.compile("[0-9]*([.,][0-9]*)?");
     private static final Pattern FORMATO_RECIBO = Pattern.compile("[0-9]*");
-    private static final Pattern FORMATO_MONTO = Pattern.compile("[0-9]*([.,][0-9]{0,2})?");
     private static final DateTimeFormatter FECHA_SALIDA = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final DateTimeFormatter FECHA_ENTRADA =
             DateTimeFormatter.ofPattern("d-M-uuuu").withResolverStyle(ResolverStyle.STRICT);
@@ -97,13 +96,15 @@ public class PanelNuevaVenta extends JPanel {
     private final DefaultListModel<Pago> modeloPagos = new DefaultListModel<>();
     private final JList<Pago> listaPagos = new JList<>(modeloPagos);
     private final JLabel lblSaldo = new JLabel("Completa cantidad y precio unitario para registrar pagos.");
-    private final JButton btnAgregarPago = new JButton("Agregar pago");
+    private final JButton btnPagarSaldo = new JButton("Pagar saldo restante");
+    private final JButton btnAnadirFormaDePago = new JButton("Añadir forma de pago");
     private final JButton btnQuitarPago = new JButton("Quitar pago");
     private final JButton btnGuardar = new JButton("Guardar venta");
     private BigDecimal totalActual = BigDecimal.ZERO;
     private boolean totalCalculado;
     private boolean seleccionandoCliente;
     private Cliente clienteSeleccionado;
+    private BigDecimal montoSugerido;
 
     public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar) {
         this(clientes, alGuardar, () -> null);
@@ -118,10 +119,23 @@ public class PanelNuevaVenta extends JPanel {
         aplicarFiltro(txtCliente, FORMATO_NOMBRE);
         aplicarFiltro(txtNumeroRecibo, FORMATO_RECIBO);
         ((AbstractDocument) txtFecha.getDocument()).setDocumentFilter(new FechaInputFilter(txtFecha));
+        txtFecha.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent evento) {
+                txtFecha.setText(FechaInputFilter.prepararEdicion(txtFecha.getText()));
+                SwingUtilities.invokeLater(txtFecha::selectAll);
+            }
+
+            @Override
+            public void focusLost(FocusEvent evento) {
+                txtFecha.setText(FechaInputFilter.completarFecha(txtFecha.getText()));
+                actualizarEstado();
+            }
+        });
         txtFecha.setText(fechaDeHoy());
-        aplicarFiltro(txtPrecio, FORMATO_NUMERO);
+        aplicarFiltroAgrupado(txtPrecio, Integer.MAX_VALUE);
         aplicarFiltro(txtCantidad, FORMATO_NUMERO);
-        aplicarFiltro(txtMontoPago, FORMATO_MONTO);
+        aplicarFiltroAgrupado(txtMontoPago, 2);
         configurarSugerencias();
 
         for (Producto producto : Producto.values()) {
@@ -196,7 +210,8 @@ public class PanelNuevaVenta extends JPanel {
         txtPrecio.getDocument().addDocumentListener(calcular);
         txtCantidad.getDocument().addDocumentListener(calcular);
         cmbUnidadCantidad.addActionListener(e -> recalcular());
-        btnAgregarPago.addActionListener(e -> agregarPago());
+        btnAnadirFormaDePago.addActionListener(e -> agregarPago());
+        btnPagarSaldo.addActionListener(e -> sugerirSaldoRestante());
         btnQuitarPago.addActionListener(e -> quitarPago());
         listaPagos.addListSelectionListener(e -> actualizarEstadoPagos());
         cmbTipoPago.addFocusListener(new FocusAdapter() {
@@ -269,7 +284,9 @@ public class PanelNuevaVenta extends JPanel {
         g.gridy = 2;
         g.gridwidth = 2;
         g.weightx = 1;
-        captura.add(btnAgregarPago, g);
+        captura.add(btnAnadirFormaDePago, g);
+        g.gridy = 3;
+        captura.add(btnPagarSaldo, g);
         panel.add(captura, BorderLayout.NORTH);
 
         listaPagos.setFont(Estilo.NORMAL);
@@ -308,7 +325,7 @@ public class PanelNuevaVenta extends JPanel {
                 txtPrecio,
                 cmbTipoPago,
                 txtMontoPago,
-                btnAgregarPago,
+                btnAnadirFormaDePago,
                 btnGuardar);
         for (int i = 0; i < orden.size(); i++) {
             JComponent actual = orden.get(i);
@@ -368,6 +385,94 @@ public class PanelNuevaVenta extends JPanel {
                 }
             }
         });
+    }
+
+    private static void aplicarFiltroAgrupado(JTextField campo, int maxDecimales) {
+        ((AbstractDocument) campo.getDocument()).setDocumentFilter(new DocumentFilter() {
+            @Override
+            public void insertString(FilterBypass bypass, int offset, String texto, AttributeSet attrs)
+                    throws BadLocationException {
+                replace(bypass, offset, 0, texto, attrs);
+            }
+
+            @Override
+            public void replace(FilterBypass bypass, int offset, int longitud, String texto,
+                                AttributeSet attrs) throws BadLocationException {
+                String actual = bypass.getDocument().getText(0, bypass.getDocument().getLength());
+                String insercion = texto == null ? "" : texto;
+                String nuevo = actual.substring(0, offset) + insercion
+                        + actual.substring(offset + longitud);
+                String normalizado = normalizarNumeroAgrupado(nuevo, maxDecimales);
+                if (normalizado == null) {
+                    return;
+                }
+                int cursorBruto = offset + insercion.length();
+                String prefijo = nuevo.substring(0, Math.min(cursorBruto, nuevo.length()));
+                int cursor = posicionCursorAgrupado(normalizado, prefijo);
+                bypass.replace(0, bypass.getDocument().getLength(), normalizado, attrs);
+                SwingUtilities.invokeLater(
+                        () -> campo.setCaretPosition(Math.min(cursor, normalizado.length())));
+            }
+        });
+    }
+
+    static String normalizarNumeroAgrupado(String texto, int maxDecimales) {
+        StringBuilder entero = new StringBuilder();
+        StringBuilder decimales = new StringBuilder();
+        boolean puntoDecimal = false;
+        for (int i = 0; i < texto.length(); i++) {
+            char caracter = texto.charAt(i);
+            if (caracter >= '0' && caracter <= '9') {
+                if (puntoDecimal) {
+                    if (decimales.length() >= maxDecimales) {
+                        return null;
+                    }
+                    decimales.append(caracter);
+                } else {
+                    entero.append(caracter);
+                }
+            } else if (caracter == ',') {
+                if (puntoDecimal) {
+                    return null;
+                }
+            } else if (caracter == '.' && !puntoDecimal && maxDecimales > 0) {
+                puntoDecimal = true;
+            } else {
+                return null;
+            }
+        }
+        if (entero.length() == 0 && (puntoDecimal || decimales.length() > 0)) {
+            entero.append('0');
+        }
+        StringBuilder resultado = new StringBuilder(entero.length() + decimales.length() + 4);
+        for (int i = 0; i < entero.length(); i++) {
+            if (i > 0 && (entero.length() - i) % 3 == 0) {
+                resultado.append(',');
+            }
+            resultado.append(entero.charAt(i));
+        }
+        if (puntoDecimal) {
+            resultado.append('.').append(decimales);
+        }
+        return resultado.toString();
+    }
+
+    private static int posicionCursorAgrupado(String textoFormateado, String prefijo) {
+        int digitosObjetivo = (int) prefijo.chars().filter(Character::isDigit).count();
+        int posicionDecimal = prefijo.indexOf('.');
+        int decimalesAntesDelCursor = posicionDecimal < 0 ? -1
+                : (int) prefijo.substring(posicionDecimal + 1).chars()
+                        .filter(Character::isDigit).count();
+        if (decimalesAntesDelCursor == 0) {
+            return textoFormateado.indexOf('.') + 1;
+        }
+        int digitos = 0;
+        for (int i = 0; i < textoFormateado.length(); i++) {
+            if (Character.isDigit(textoFormateado.charAt(i)) && ++digitos == digitosObjetivo) {
+                return i + 1;
+            }
+        }
+        return textoFormateado.length();
     }
 
     private void configurarSugerencias() {
@@ -511,6 +616,7 @@ public class PanelNuevaVenta extends JPanel {
         establecerIdentidadEditable(true);
         txtCliente.setText("");
         modeloPagos.clear();
+        montoSugerido = null;
         txtMontoPago.setText("");
         actualizarEstado();
         actualizarEstadoPagos();
@@ -584,7 +690,7 @@ public class PanelNuevaVenta extends JPanel {
 
     private BigDecimal leerDecimal(JTextField campo) {
         try {
-            String texto = campo.getText().trim().replace(',', '.');
+            String texto = campo.getText().trim().replace(",", "");
             return texto.isEmpty() ? null : new BigDecimal(texto);
         } catch (NumberFormatException e) {
             return null;
@@ -610,10 +716,12 @@ public class PanelNuevaVenta extends JPanel {
         BigDecimal saldo = totalActual.subtract(pagado);
         boolean ventaCompleta = datosVentaCompletos() && totalCalculado;
         boolean puedeAgregarPago = ventaCompleta && saldo.signum() > 0;
+        actualizarMontoSugerido(saldo, ventaCompleta);
         cmbTipoPago.setEnabled(ventaCompleta);
         txtMontoPago.setEnabled(ventaCompleta);
         listaPagos.setEnabled(ventaCompleta);
-        btnAgregarPago.setEnabled(puedeAgregarPago);
+        btnPagarSaldo.setEnabled(puedeAgregarPago);
+        btnAnadirFormaDePago.setEnabled(puedeAgregarPago);
         btnQuitarPago.setEnabled(ventaCompleta && listaPagos.getSelectedIndex() >= 0);
 
         if (!fechaValida()) {
@@ -654,6 +762,37 @@ public class PanelNuevaVenta extends JPanel {
             total = total.add(modeloPagos.get(i).monto());
         }
         return total;
+    }
+
+    private void actualizarMontoSugerido(BigDecimal saldo, boolean ventaCompleta) {
+        BigDecimal montoCapturado = leerDecimal(txtMontoPago);
+        boolean campoVacio = txtMontoPago.getText().isBlank();
+        boolean sigueSiendoSugerencia = montoSugerido != null && montoCapturado != null
+                && montoCapturado.compareTo(montoSugerido) == 0;
+        if (!campoVacio && !sigueSiendoSugerencia) {
+            montoSugerido = null;
+            return;
+        }
+        if (ventaCompleta && saldo.signum() > 0) {
+            montoSugerido = saldo.setScale(2, RoundingMode.HALF_UP);
+            txtMontoPago.setText(montoSugerido.toPlainString());
+        } else {
+            montoSugerido = null;
+            if (sigueSiendoSugerencia) {
+                txtMontoPago.setText("");
+            }
+        }
+    }
+
+    private void sugerirSaldoRestante() {
+        BigDecimal saldo = totalActual.subtract(totalPagado());
+        if (saldo.signum() <= 0) {
+            return;
+        }
+        montoSugerido = saldo.setScale(2, RoundingMode.HALF_UP);
+        txtMontoPago.setText(montoSugerido.toPlainString());
+        txtMontoPago.requestFocusInWindow();
+        txtMontoPago.selectAll();
     }
 
     private void agregarPago() {
@@ -828,7 +967,14 @@ public class PanelNuevaVenta extends JPanel {
     /** La fecha escrita (acepta 9-10-2026, 09-10-2026 y 09/10/2026), o null si no es válida. */
     private LocalDate leerFecha() {
         try {
-            return LocalDate.parse(txtFecha.getText().trim().replace('/', '-'), FECHA_ENTRADA);
+            String fecha = txtFecha.getText().trim();
+            String fechaCompleta = FechaInputFilter.completarAnioCorto(fecha).replace('/', '-');
+            LocalDate resultado = LocalDate.parse(fechaCompleta, FECHA_ENTRADA);
+            String fechaFormateada = FechaInputFilter.completarFecha(fechaCompleta);
+            if (!fechaFormateada.equals(txtFecha.getText())) {
+                txtFecha.setText(fechaFormateada);
+            }
+            return resultado;
         } catch (DateTimeParseException e) {
             return null;
         }

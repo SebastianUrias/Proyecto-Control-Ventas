@@ -1,5 +1,10 @@
 package com.controlventas.ui;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.text.AttributeSet;
@@ -7,6 +12,10 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.DocumentFilter;
 
 final class FechaInputFilter extends DocumentFilter {
+    private static final DateTimeFormatter FECHA_NUMERICA =
+            DateTimeFormatter.ofPattern("d-M-uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter FECHA_COMPLETA = DateTimeFormatter.ofPattern("dd-MM-uuuu");
+
     private final JTextField campo;
 
     FechaInputFilter(JTextField campo) {
@@ -101,5 +110,23 @@ final class FechaInputFilter extends DocumentFilter {
             resultado.append('-').append(partes[2]);
         }
         return resultado.toString();
+    }
+
+    static String completarAnioCorto(String texto) {
+        return texto.replaceFirst("^(\\d{1,2}-\\d{1,2}-)(\\d{2})$", "$120$2");
+    }
+
+    static String completarFecha(String texto) {
+        String fechaCompleta = completarAnioCorto(texto.trim()).replace('/', '-');
+        try {
+            LocalDate fecha = LocalDate.parse(fechaCompleta, FECHA_NUMERICA);
+            return FECHA_COMPLETA.format(fecha);
+        } catch (DateTimeParseException e) {
+            return texto;
+        }
+    }
+
+    static String prepararEdicion(String texto) {
+        return texto;
     }
 }

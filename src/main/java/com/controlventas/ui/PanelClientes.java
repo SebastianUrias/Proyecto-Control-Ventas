@@ -1,6 +1,8 @@
 package com.controlventas.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.event.MouseAdapter;
@@ -21,6 +23,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import com.controlventas.model.Cliente;
@@ -77,6 +80,29 @@ public class PanelClientes extends JPanel {
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.getTableHeader().setReorderingAllowed(false);
         Estilo.estilizarEncabezadoTabla(tabla);
+        for (int columna = 0; columna < tabla.getColumnCount(); columna++) {
+            tabla.getColumnModel().getColumn(columna).setCellRenderer(new DefaultTableCellRenderer() {
+                @Override
+                public Component getTableCellRendererComponent(JTable tabla, Object valor,
+                        boolean seleccionado, boolean tieneFoco, int filaVista, int columnaVista) {
+                    super.getTableCellRendererComponent(tabla, valor, seleccionado, tieneFoco,
+                            filaVista, columnaVista);
+                    int filaModelo = tabla.convertRowIndexToModel(filaVista);
+                    boolean telefonoPendiente = ((Cliente) filas.get(filaModelo)).telefono().isBlank();
+                    if (seleccionado) {
+                        setBackground(tabla.getSelectionBackground());
+                        setForeground(tabla.getSelectionForeground());
+                    } else if (telefonoPendiente) {
+                        setBackground(new Color(255, 246, 220));
+                        setForeground(new Color(130, 82, 0));
+                    } else {
+                        setBackground(tabla.getBackground());
+                        setForeground(tabla.getForeground());
+                    }
+                    return this;
+                }
+            });
+        }
         JScrollPane scroll = new JScrollPane(tabla);
         scroll.setPreferredSize(new Dimension(600, 300));
         add(scroll, BorderLayout.CENTER);
@@ -117,14 +143,24 @@ public class PanelClientes extends JPanel {
                 .sorted(Comparator.comparing((Cliente c) -> AyudasUi.clave(c.toString())))
                 .forEach(c -> {
                     filas.add(c);
-                    modelo.addRow(new Object[]{c.toString(), c.telefono(), contarVentas(c)});
+                    boolean telefonoPendiente = c.telefono().isBlank();
+                    modelo.addRow(new Object[]{
+                            (telefonoPendiente ? "● " : "") + c,
+                            telefonoPendiente ? "Sin teléfono" : c.telefono(),
+                            contarVentas(c)
+                    });
                 });
 
         if (seleccionado != null) {
             seleccionar(seleccionado);
         }
+        long pendientesTelefono = clientes.stream().filter(c -> c.telefono().isBlank()).count();
         lblResumen.setText(clientes.size() + " cliente(s)"
-                + (filtro.isEmpty() ? "" : " — mostrando " + filas.size()));
+                + (filtro.isEmpty() ? "" : " — mostrando " + filas.size())
+                + (pendientesTelefono == 0 ? "" : "    ● " + pendientesTelefono
+                        + (pendientesTelefono == 1
+                                ? " cliente pendiente de teléfono"
+                                : " clientes pendientes de teléfono")));
         actualizarBotones();
     }
 
