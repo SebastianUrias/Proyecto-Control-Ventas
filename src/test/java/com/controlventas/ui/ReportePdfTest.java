@@ -52,7 +52,7 @@ class ReportePdfTest {
             assertTrue(texto.contains("Precio unitario"));
             assertTrue(texto.contains("Total"));
             assertTrue(texto.contains("Método de pago"));
-            assertTrue(texto.contains("300 Kg"));
+            assertTrue(texto.contains("0.3 Tn"));
             assertTrue(texto.contains("Cheque, Transferencia"));
         }
     }

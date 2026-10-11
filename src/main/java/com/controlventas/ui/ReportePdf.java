@@ -47,7 +47,7 @@ final class ReportePdf {
                         venta.cliente().toString(),
                         venta.planta().toString(),
                         venta.producto().toString(),
-                        venta.cantidad().stripTrailingZeros().toPlainString() + " " + venta.unidadCantidad(),
+                        venta.toneladas().stripTrailingZeros().toPlainString() + " Tn",
                         moneda(venta.precioTonelada()) + " / Tn",
                         moneda(venta.total()),
                         venta.pagos().isEmpty() ? "Sin pago" : venta.pagos().stream()

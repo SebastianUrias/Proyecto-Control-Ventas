@@ -50,7 +50,7 @@ public class PanelReportes extends JPanel {
             new JComboBox<>(new String[]{"Gaspar Angulo Cazarez"});
     private final DefaultTableModel modelo = new DefaultTableModel(
             new Object[]{"Número de recibo", "Fecha", "Cliente", "Teléfono", "Planta",
-                    "Producto", "Total vendido", "Pagado"}, 0) {
+                    "Producto", "Cantidad", "Total vendido"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable tabla = new JTable(modelo);
@@ -172,8 +172,8 @@ public class PanelReportes extends JPanel {
                     venta.cliente().telefono(),
                     venta.planta().toString(),
                     venta.producto().toString(),
-                    MONEDA.format(venta.total()),
-                    MONEDA.format(venta.totalPagado())
+                    venta.toneladas().stripTrailingZeros().toPlainString() + " Tn",
+                    MONEDA.format(venta.total())
             });
             totalPagado = totalPagado.add(venta.totalPagado());
         }
