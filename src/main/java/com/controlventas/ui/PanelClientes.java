@@ -129,6 +129,10 @@ public class PanelClientes extends JPanel {
     }
 
     private void agregar() {
+        agregarCliente();
+    }
+
+    Cliente agregarCliente() {
         DialogoNuevoCliente dialogo = new DialogoNuevoCliente(
                 SwingUtilities.getWindowAncestor(this), clientes, alCrear);
         dialogo.setVisible(true);
@@ -137,6 +141,7 @@ public class PanelClientes extends JPanel {
         if (nuevo != null) {
             seleccionar(nuevo);
         }
+        return nuevo;
     }
 
     private void modificar() {

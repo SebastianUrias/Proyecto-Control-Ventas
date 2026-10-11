@@ -52,12 +52,6 @@ public class VentanaPrincipal extends JFrame {
             clientes.add(cliente);
         };
 
-        nuevaVenta = new PanelNuevaVenta(clientes,
-                venta -> {
-                    repositorio.guardarVenta(venta);
-                    ventas.add(venta);
-                });
-
         panelClientes = new PanelClientes(clientes, ventas, crearCliente,
                 (existente, propuesto) -> repositorio.modificarCliente(existente,
                         propuesto.nombre(), propuesto.apellidoPaterno(),
@@ -65,6 +59,15 @@ public class VentanaPrincipal extends JFrame {
                 cliente -> {
                     repositorio.eliminarCliente(cliente);
                     clientes.removeIf(c -> c == cliente);
+                });
+
+        nuevaVenta = new PanelNuevaVenta(clientes,
+                venta -> {
+                    repositorio.guardarVenta(venta);
+                    ventas.add(venta);
+                }, () -> {
+                    mostrarVista("clientes");
+                    return panelClientes.agregarCliente();
                 });
 
         eliminarVenta = new PanelEliminarVenta(ventas, venta -> {

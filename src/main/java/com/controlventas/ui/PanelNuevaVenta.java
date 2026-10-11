@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import javax.swing.AbstractAction;
@@ -80,9 +81,10 @@ public class PanelNuevaVenta extends JPanel {
     private final JTextField txtFecha = new JTextField(10);
     private final JTextField txtCliente = new JTextField(24);
     private final JButton btnCambiarCliente = new JButton("Cambiar");
-    private final DefaultListModel<Cliente> modeloSugerencias = new DefaultListModel<>();
-    private final JList<Cliente> listaSugerencias = new JList<>(modeloSugerencias);
+    private final DefaultListModel<Object> modeloSugerencias = new DefaultListModel<>();
+    private final JList<Object> listaSugerencias = new JList<>(modeloSugerencias);
     private final JPopupMenu popupSugerencias = new JPopupMenu();
+    private final Supplier<Cliente> alAgregarCliente;
     private final JComboBox<Producto> cmbProducto = new JComboBox<>();
     private final JComboBox<Planta> cmbPlanta = new JComboBox<>();
     private final JLabel lblAyuda = new JLabel(" ");
@@ -104,8 +106,14 @@ public class PanelNuevaVenta extends JPanel {
     private Cliente clienteSeleccionado;
 
     public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar) {
+        this(clientes, alGuardar, () -> null);
+    }
+
+    public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar,
+                           Supplier<Cliente> alAgregarCliente) {
         this.clientes = clientes;
         this.alGuardar = alGuardar;
+        this.alAgregarCliente = alAgregarCliente;
 
         aplicarFiltro(txtCliente, FORMATO_NOMBRE);
         aplicarFiltro(txtNumeroRecibo, FORMATO_RECIBO);
@@ -380,6 +388,8 @@ public class PanelNuevaVenta extends JPanel {
                 super.getListCellRendererComponent(lista, valor, indice, seleccionado, enfocado);
                 if (valor instanceof Cliente cliente) {
                     setText(cliente.toString());
+                } else if (valor == OpcionSugerencia.AGREGAR_CLIENTE) {
+                    setText("＋ Agregar nuevo cliente...");
                 }
                 return this;
             }
@@ -452,7 +462,8 @@ public class PanelNuevaVenta extends JPanel {
                 .sorted(Comparator.comparing(Cliente::toString, String.CASE_INSENSITIVE_ORDER))
                 .forEach(modeloSugerencias::addElement);
 
-        if (modeloSugerencias.isEmpty() || !txtCliente.isShowing()) {
+        modeloSugerencias.addElement(OpcionSugerencia.AGREGAR_CLIENTE);
+        if (!txtCliente.isShowing()) {
             popupSugerencias.setVisible(false);
             return;
         }
@@ -463,14 +474,28 @@ public class PanelNuevaVenta extends JPanel {
     }
 
     private void seleccionarClienteSugerido() {
-        Cliente cliente = listaSugerencias.getSelectedValue();
-        if (cliente == null && modeloSugerencias.size() == 1) {
-            cliente = modeloSugerencias.getElementAt(0);
+        Object sugerencia = listaSugerencias.getSelectedValue();
+        if (sugerencia == null && modeloSugerencias.size() == 1) {
+            sugerencia = modeloSugerencias.getElementAt(0);
         }
-        if (cliente == null) {
+        if (sugerencia == OpcionSugerencia.AGREGAR_CLIENTE) {
+            popupSugerencias.setVisible(false);
+            Cliente nuevo = alAgregarCliente.get();
+            if (nuevo != null) {
+                seleccionarCliente(nuevo);
+            } else {
+                txtCliente.requestFocusInWindow();
+            }
+            return;
+        }
+        if (!(sugerencia instanceof Cliente cliente)) {
             return;
         }
         seleccionarCliente(cliente);
+    }
+
+    private enum OpcionSugerencia {
+        AGREGAR_CLIENTE
     }
 
     private void cambiarClienteSeleccionado() {
