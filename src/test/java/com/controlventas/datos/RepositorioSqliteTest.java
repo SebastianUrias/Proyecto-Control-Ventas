@@ -181,14 +181,128 @@ class RepositorioSqliteTest {
             assertTrue(bd.respaldarDiario(LocalDate.of(2026, 10, dia), 3));
         }
 
-        assertTrue(Files.exists(bd.carpetaRespaldos().resolve("ventas-2026-10-05.db")));
-        assertFalse(Files.exists(bd.carpetaRespaldos().resolve("ventas-2026-10-01.db")));
-        assertFalse(Files.exists(bd.carpetaRespaldos().resolve("ventas-2026-10-02.db")));
+        assertTrue(Files.exists(bd.carpetaRespaldos().resolve("ventas-05-10-2026.db")));
+        assertFalse(Files.exists(bd.carpetaRespaldos().resolve("ventas-01-10-2026.db")));
+        assertFalse(Files.exists(bd.carpetaRespaldos().resolve("ventas-02-10-2026.db")));
 
         // el respaldo se abre como una base normal y trae los datos
         RepositorioSqlite desdeRespaldo = new RepositorioSqlite(
-                BaseDatos.abrir(bd.carpetaRespaldos().resolve("ventas-2026-10-05.db")));
+                BaseDatos.abrir(bd.carpetaRespaldos().resolve("ventas-05-10-2026.db")));
         assertEquals(1, desdeRespaldo.cargarClientes().size());
         assertEquals(1, desdeRespaldo.cargarVentas().size());
+    }
+
+    @Test
+    void elNombreDelRespaldoLlevaDiaMesAnioYSePodaPorFechaReal() {
+        BaseDatos bd = BaseDatos.abrir(archivo);
+        // alfabéticamente 30-09 iría después de 02-10: la poda debe usar la fecha real
+        bd.respaldarDiario(LocalDate.of(2026, 9, 30), 2);
+        bd.respaldarDiario(LocalDate.of(2026, 10, 1), 2);
+        bd.respaldarDiario(LocalDate.of(2026, 10, 2), 2);
+
+        assertTrue(Files.exists(bd.carpetaRespaldos().resolve("ventas-02-10-2026.db")));
+        assertTrue(Files.exists(bd.carpetaRespaldos().resolve("ventas-01-10-2026.db")));
+        assertFalse(Files.exists(bd.carpetaRespaldos().resolve("ventas-30-09-2026.db")));
+    }
+
+    @Test
+    void reconoceRespaldosDelFormatoAnteriorYNoBorraArchivosAjenos() throws IOException {
+        BaseDatos bd = BaseDatos.abrir(archivo);
+        Files.createDirectories(bd.carpetaRespaldos());
+        Path viejo = bd.carpetaRespaldos().resolve("ventas-2026-09-01.db");      // año-mes-día
+        Path viejoDeHoy = bd.carpetaRespaldos().resolve("ventas-2026-10-03.db");
+        Path ajeno = bd.carpetaRespaldos().resolve("notas.txt");
+        Files.writeString(viejo, "x");
+        Files.writeString(viejoDeHoy, "x");
+        Files.writeString(ajeno, "x");
+
+        assertFalse(bd.respaldarDiario(LocalDate.of(2026, 10, 3), 2));   // ese día ya tenía respaldo
+        assertTrue(bd.respaldarDiario(LocalDate.of(2026, 10, 4), 2));    // poda: quedan 04-10 y 03-10
+
+        assertFalse(Files.exists(viejo));
+        assertTrue(Files.exists(viejoDeHoy));
+        assertTrue(Files.exists(bd.carpetaRespaldos().resolve("ventas-04-10-2026.db")));
+        assertTrue(Files.exists(ajeno));
+    }
+
+    @Test
+    void modificarUnClienteConservaSusVentas() throws SQLException {
+        BaseDatos bd = BaseDatos.abrir(archivo);
+        RepositorioSqlite repo = new RepositorioSqlite(bd);
+        Cliente juan = new Cliente("Juan", "Pérez", "López", "6671234567");
+        repo.guardarVenta(ventaDeEjemplo(juan));
+
+        repo.modificarCliente(juan, "Juana", "Pérez", "Soto", "6679999999");
+
+        assertEquals("Juana Pérez Soto", juan.toString());       // el objeto en memoria también cambió
+        RepositorioSqlite reabierto = new RepositorioSqlite(BaseDatos.abrir(archivo));
+        List<Cliente> clientes = reabierto.cargarClientes();
+        List<Venta> ventas = reabierto.cargarVentas();
+        assertEquals(1, clientes.size());
+        assertEquals("Juana Pérez Soto", clientes.get(0).toString());
+        assertEquals("6679999999", clientes.get(0).telefono());
+        assertEquals(1, ventas.size());
+        assertEquals("Juana Pérez Soto", ventas.get(0).cliente().toString());
+        assertEquals(1, contar(bd, "cliente"));
+    }
+
+    @Test
+    void noPermiteModificarAUnNombreQueYaExisteYNoCambiaNada() {
+        RepositorioSqlite repo = new RepositorioSqlite(BaseDatos.abrir(archivo));
+        Cliente ana = new Cliente("Ana", "Ruiz", "", "6670000000");
+        Cliente juan = new Cliente("Juan", "Pérez", "López", "6671234567");
+        repo.guardarCliente(ana);
+        repo.guardarCliente(juan);
+
+        assertThrows(ErrorBaseDatos.class,
+                () -> repo.modificarCliente(juan, "Ana", "Ruiz", "", "6671234567"));
+
+        assertEquals("Juan Pérez López", juan.toString());       // en memoria sigue igual
+        assertEquals(2, new RepositorioSqlite(BaseDatos.abrir(archivo)).cargarClientes().size());
+    }
+
+    @Test
+    void eliminaUnClienteSinVentasPeroNoUnoConVentas() {
+        RepositorioSqlite repo = new RepositorioSqlite(BaseDatos.abrir(archivo));
+        Cliente sinVentas = new Cliente("Ana", "Ruiz", "", "6670000000");
+        Cliente conVentas = new Cliente("Juan", "Pérez", "López", "6671234567");
+        repo.guardarCliente(sinVentas);
+        repo.guardarVenta(ventaDeEjemplo(conVentas));
+
+        ErrorBaseDatos error = assertThrows(ErrorBaseDatos.class, () -> repo.eliminarCliente(conVentas));
+        assertTrue(error.getMessage().contains("venta"));
+        repo.eliminarCliente(sinVentas);
+
+        List<Cliente> clientes = new RepositorioSqlite(BaseDatos.abrir(archivo)).cargarClientes();
+        assertEquals(List.of(conVentas), clientes);
+    }
+
+    @Test
+    void eliminarUnaVentaBorraSusPagosYDejaAlCliente() throws SQLException {
+        BaseDatos bd = BaseDatos.abrir(archivo);
+        new RepositorioSqlite(bd).guardarVenta(ventaDeEjemplo(new Cliente("Juan", "Pérez", "López", "6671234567")));
+
+        // como si se reabriera la aplicación: la venta que se elimina es una de las cargadas
+        RepositorioSqlite reabierto = new RepositorioSqlite(BaseDatos.abrir(archivo));
+        reabierto.cargarClientes();
+        Venta cargada = reabierto.cargarVentas().get(0);
+        reabierto.eliminarVenta(cargada);
+
+        assertEquals(0, contar(bd, "venta"));
+        assertEquals(0, contar(bd, "pago"));
+        assertEquals(1, contar(bd, "cliente"));
+        assertThrows(ErrorBaseDatos.class, () -> reabierto.eliminarVenta(cargada));   // ya no existe
+    }
+
+    @Test
+    void eliminarUnaVentaRecienGuardadaTambienFunciona() throws SQLException {
+        BaseDatos bd = BaseDatos.abrir(archivo);
+        RepositorioSqlite repo = new RepositorioSqlite(bd);
+        Venta venta = ventaDeEjemplo(new Cliente("Juan", "Pérez", "López", "6671234567"));
+        repo.guardarVenta(venta);
+
+        repo.eliminarVenta(venta);
+
+        assertEquals(0, contar(bd, "venta"));
     }
 }

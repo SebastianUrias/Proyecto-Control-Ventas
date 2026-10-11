@@ -35,6 +35,7 @@ final class DialogoNuevoCliente extends JDialog {
 
     private final List<Cliente> clientes;
     private final Consumer<Cliente> alCrear;
+    private final Cliente original;   // null si se está agregando uno nuevo
     private final JTextField txtCelular = new JTextField(18);
     private final JTextField txtNombre = new JTextField(18);
     private final JTextField txtApellidoPaterno = new JTextField(18);
@@ -42,14 +43,28 @@ final class DialogoNuevoCliente extends JDialog {
     private Cliente clienteCreado;
 
     DialogoNuevoCliente(Window propietario, List<Cliente> clientes, Consumer<Cliente> alCrear) {
-        super(propietario, "Agregar cliente", ModalityType.APPLICATION_MODAL);
+        this(propietario, clientes, null, alCrear);
+    }
+
+    /** Si {@code original} no es null, el diálogo sirve para modificar a ese cliente. */
+    DialogoNuevoCliente(Window propietario, List<Cliente> clientes, Cliente original,
+                        Consumer<Cliente> alCrear) {
+        super(propietario, original == null ? "Agregar cliente" : "Modificar cliente",
+                ModalityType.APPLICATION_MODAL);
         this.clientes = clientes;
+        this.original = original;
         this.alCrear = alCrear;
 
         aplicarFiltro(txtCelular, FORMATO_CELULAR);
         aplicarFiltro(txtNombre, FORMATO_NOMBRE);
         aplicarFiltro(txtApellidoPaterno, FORMATO_NOMBRE);
         aplicarFiltro(txtApellidoMaterno, FORMATO_NOMBRE);
+        if (original != null) {
+            txtCelular.setText(original.telefono());
+            txtNombre.setText(original.nombre());
+            txtApellidoPaterno.setText(original.apellidoPaterno());
+            txtApellidoMaterno.setText(original.apellidoMaterno());
+        }
 
         JPanel campos = new JPanel(new GridBagLayout());
         campos.setBorder(BorderFactory.createEmptyBorder(12, 12, 4, 12));
@@ -155,7 +170,8 @@ final class DialogoNuevoCliente extends JDialog {
         }
 
         String nombreCompleto = (nombre + " " + paterno + " " + materno).trim();
-        if (clientes.stream().anyMatch(cliente -> clave(cliente.toString()).equals(clave(nombreCompleto)))) {
+        if (clientes.stream().anyMatch(cliente -> cliente != original
+                && clave(cliente.toString()).equals(clave(nombreCompleto)))) {
             JOptionPane.showMessageDialog(this,
                     "Ya existe un cliente con ese nombre. Selecciónalo desde las sugerencias.",
                     "Cliente existente", JOptionPane.WARNING_MESSAGE);

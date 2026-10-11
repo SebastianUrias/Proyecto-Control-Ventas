@@ -3,13 +3,16 @@ package com.controlventas.model;
 import java.util.Objects;
 
 /**
- * La identidad del cliente es nombre + apellido paterno + apellido materno.
- * El teléfono es un dato de contacto que se puede actualizar.
+ * Un cliente se identifica por nombre + apellido paterno + apellido materno (sin ids visibles).
+ * Nombre, apellidos y teléfono se pueden modificar con {@link #modificar}.
+ * <p>
+ * Ojo: {@code equals} y {@code hashCode} usan los nombres, así que no hay que cambiar un
+ * cliente mientras sea la llave de un HashMap o un elemento de un HashSet.
  */
 public final class Cliente {
-    private final String nombre;
-    private final String apellidoPaterno;
-    private final String apellidoMaterno;
+    private String nombre;
+    private String apellidoPaterno;
+    private String apellidoMaterno;
     private String telefono;
 
     public Cliente(String nombre, String apellidoPaterno, String apellidoMaterno) {
@@ -17,10 +20,7 @@ public final class Cliente {
     }
 
     public Cliente(String nombre, String apellidoPaterno, String apellidoMaterno, String telefono) {
-        this.nombre = limpio(nombre);
-        this.apellidoPaterno = limpio(apellidoPaterno);
-        this.apellidoMaterno = limpio(apellidoMaterno);
-        this.telefono = limpio(telefono);
+        modificar(nombre, apellidoPaterno, apellidoMaterno, telefono);
     }
 
     private static String limpio(String texto) {
@@ -33,6 +33,13 @@ public final class Cliente {
     public String telefono() { return telefono; }
 
     public void setTelefono(String telefono) {
+        this.telefono = limpio(telefono);
+    }
+
+    public void modificar(String nombre, String apellidoPaterno, String apellidoMaterno, String telefono) {
+        this.nombre = limpio(nombre);
+        this.apellidoPaterno = limpio(apellidoPaterno);
+        this.apellidoMaterno = limpio(apellidoMaterno);
         this.telefono = limpio(telefono);
     }
 

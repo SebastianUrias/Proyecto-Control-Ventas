@@ -1,6 +1,8 @@
 package com.controlventas.ui;
 
+import java.awt.Component;
 import java.util.List;
+import java.util.function.Consumer;
 
 import javax.swing.JFrame;
 import javax.swing.JTabbedPane;
@@ -16,7 +18,7 @@ public class VentanaPrincipal extends JFrame {
     public VentanaPrincipal(RepositorioSqlite repositorio) {
         super("Control de Ventas");
         // Las listas en memoria se llenan desde la base y se mantienen al día:
-        // primero se guarda en la base y solo si salió bien se agrega a la lista.
+        // primero se cambia la base y solo si salió bien se cambia la lista.
         clientes = repositorio.cargarClientes();
         ventas = repositorio.cargarVentas();
 
@@ -25,17 +27,47 @@ public class VentanaPrincipal extends JFrame {
         setLocationRelativeTo(null);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
 
-        JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Nueva venta", new PanelNuevaVenta(clientes,
+        Consumer<Cliente> crearCliente = cliente -> {
+            repositorio.guardarCliente(cliente);
+            clientes.add(cliente);
+        };
+
+        PanelNuevaVenta nuevaVenta = new PanelNuevaVenta(clientes,
                 venta -> {
                     repositorio.guardarVenta(venta);
                     ventas.add(venta);
-                },
+                });
+
+        PanelClientes panelClientes = new PanelClientes(clientes, ventas, crearCliente,
+                (existente, propuesto) -> repositorio.modificarCliente(existente,
+                        propuesto.nombre(), propuesto.apellidoPaterno(),
+                        propuesto.apellidoMaterno(), propuesto.telefono()),
                 cliente -> {
-                    repositorio.guardarCliente(cliente);
-                    clientes.add(cliente);
-                }));
+                    repositorio.eliminarCliente(cliente);
+                    clientes.removeIf(c -> c == cliente);
+                });
+
+        PanelEliminarVenta eliminarVenta = new PanelEliminarVenta(ventas, venta -> {
+            repositorio.eliminarVenta(venta);
+            ventas.removeIf(v -> v == venta);
+        });
+
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.addTab("Nueva venta", nuevaVenta);
+        tabs.addTab("Clientes", panelClientes);
         tabs.addTab("Reportes", new PanelReportes(ventas));
+        tabs.addTab("Eliminar venta", eliminarVenta);
+        // Al entrar a una pestaña se vuelve a leer lo que pudo cambiar en otra.
+        tabs.addChangeListener(e -> {
+            Component activa = tabs.getSelectedComponent();
+            if (activa == nuevaVenta) {
+                nuevaVenta.refrescarClienteSeleccionado();
+            } else if (activa == panelClientes) {
+                panelClientes.refrescar();
+            } else if (activa == eliminarVenta) {
+                eliminarVenta.refrescar();
+            }
+        });
         add(tabs);
     }
 }

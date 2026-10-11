@@ -11,8 +11,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -24,6 +27,8 @@ public final class BaseDatos {
     private static final int VERSION_ESQUEMA = 1;
     private static final String PREFIJO_RESPALDO = "ventas-";
     private static final String SUFIJO_RESPALDO = ".db";
+    // Nombre del respaldo: ventas-dia-mes-año.db (por ejemplo ventas-09-10-2026.db)
+    private static final DateTimeFormatter FECHA_RESPALDO = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     private static final List<String> ESQUEMA_V1 = List.of(
             """
@@ -152,11 +157,12 @@ public final class BaseDatos {
      */
     public boolean respaldarDiario(LocalDate dia, int conservar) {
         Path carpeta = carpetaRespaldos();
-        Path destino = carpeta.resolve(PREFIJO_RESPALDO + dia + SUFIJO_RESPALDO);
+        Path destino = carpeta.resolve(PREFIJO_RESPALDO + FECHA_RESPALDO.format(dia) + SUFIJO_RESPALDO);
+        Path formatoAnterior = carpeta.resolve(PREFIJO_RESPALDO + dia + SUFIJO_RESPALDO);   // año-mes-día
         Path temporal = carpeta.resolve(destino.getFileName() + ".tmp");
         try {
             Files.createDirectories(carpeta);
-            if (Files.exists(destino)) {
+            if (Files.exists(destino) || Files.exists(formatoAnterior)) {
                 return false;
             }
             Files.deleteIfExists(temporal);
@@ -173,19 +179,36 @@ public final class BaseDatos {
         }
     }
 
+    // Se ordena por la fecha que lleva el nombre, no alfabéticamente (30-09 vendría después de 02-10).
+    // Los archivos cuyo nombre no es un respaldo reconocible nunca se borran.
     private static void podarRespaldos(Path carpeta, int conservar) throws IOException {
         List<Path> respaldos;
         try (Stream<Path> archivos = Files.list(carpeta)) {
             respaldos = archivos
-                    .filter(p -> {
-                        String nombre = p.getFileName().toString();
-                        return nombre.startsWith(PREFIJO_RESPALDO) && nombre.endsWith(SUFIJO_RESPALDO);
-                    })
-                    .sorted(Comparator.reverseOrder())   // el nombre lleva la fecha ISO
+                    .filter(p -> fechaDeRespaldo(p).isPresent())
+                    .sorted(Comparator.comparing((Path p) -> fechaDeRespaldo(p).orElseThrow()).reversed()
+                            .thenComparing(Comparator.reverseOrder()))
                     .toList();
         }
         for (int i = conservar; i < respaldos.size(); i++) {
             Files.deleteIfExists(respaldos.get(i));
+        }
+    }
+
+    private static Optional<LocalDate> fechaDeRespaldo(Path archivo) {
+        String nombre = archivo.getFileName().toString();
+        if (!nombre.startsWith(PREFIJO_RESPALDO) || !nombre.endsWith(SUFIJO_RESPALDO)) {
+            return Optional.empty();
+        }
+        String fecha = nombre.substring(PREFIJO_RESPALDO.length(), nombre.length() - SUFIJO_RESPALDO.length());
+        try {
+            return Optional.of(LocalDate.parse(fecha, FECHA_RESPALDO));       // dia-mes-año
+        } catch (DateTimeParseException noEsNuevo) {
+            try {
+                return Optional.of(LocalDate.parse(fecha));                   // año-mes-día (respaldos anteriores)
+            } catch (DateTimeParseException noEsRespaldo) {
+                return Optional.empty();
+            }
         }
     }
 }

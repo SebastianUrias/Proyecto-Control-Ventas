@@ -9,6 +9,7 @@ import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,17 +29,22 @@ import com.controlventas.model.Venta;
  *   <li>Producto, planta, unidad y tipo de pago se guardan por el nombre de la constante del enum
  *       (p. ej. CALLE_700), no por el texto que se muestra: así se puede cambiar la etiqueta sin
  *       romper los datos. Renombrar una constante exige migrar la base.</li>
+ *   <li>Cada cliente y cada venta en memoria se relaciona con su fila por IDENTIDAD del objeto
+ *       (no por nombre), así un cliente puede cambiar de nombre sin perder sus ventas.</li>
  * </ul>
  * Llamar primero a {@link #cargarClientes()} y después a {@link #cargarVentas()}.
  */
 public final class RepositorioSqlite {
     private final BaseDatos bd;
-    private final Map<Cliente, Long> idsPorCliente = new HashMap<>();
+    private final Map<Cliente, Long> idsPorCliente = new IdentityHashMap<>();
     private final Map<Long, Cliente> clientesPorId = new HashMap<>();
+    private final Map<Venta, Long> idsPorVenta = new IdentityHashMap<>();
 
     public RepositorioSqlite(BaseDatos bd) {
         this.bd = bd;
     }
+
+    // ------------------------------------------------------------------ lectura
 
     public List<Cliente> cargarClientes() {
         idsPorCliente.clear();
@@ -63,6 +69,7 @@ public final class RepositorioSqlite {
     }
 
     public List<Venta> cargarVentas() {
+        idsPorVenta.clear();
         List<Venta> ventas = new ArrayList<>();
         try (Connection con = bd.conectar()) {
             Map<Long, List<Pago>> pagosPorVenta = leerPagos(con);
@@ -76,7 +83,7 @@ public final class RepositorioSqlite {
                         if (cliente == null) {
                             throw new ErrorBaseDatos("no se encontró su cliente");
                         }
-                        ventas.add(new Venta(
+                        Venta venta = new Venta(
                                 LocalDate.parse(rs.getString(2)),
                                 cliente,
                                 Producto.valueOf(rs.getString(4)),
@@ -84,7 +91,9 @@ public final class RepositorioSqlite {
                                 new BigDecimal(rs.getString(6)),
                                 new BigDecimal(rs.getString(7)),
                                 UnidadCantidad.valueOf(rs.getString(8)),
-                                pagosPorVenta.getOrDefault(id, List.of())));
+                                pagosPorVenta.getOrDefault(id, List.of()));
+                        idsPorVenta.put(venta, id);
+                        ventas.add(venta);
                     } catch (RuntimeException e) {
                         throw new ErrorBaseDatos("La venta " + id + " tiene datos inválidos", e);
                     }
@@ -96,10 +105,12 @@ public final class RepositorioSqlite {
         return ventas;
     }
 
+    // ------------------------------------------------------------------ clientes
+
     /** Crea el cliente, o si ya estaba guardado actualiza su teléfono. */
     public void guardarCliente(Cliente cliente) {
         try (Connection con = bd.conectar()) {
-            Long id = idsPorCliente.get(cliente);
+            Long id = idDe(cliente);
             if (id != null) {
                 try (PreparedStatement ps = con.prepareStatement(
                         "UPDATE cliente SET telefono = ? WHERE id = ?")) {
@@ -115,9 +126,68 @@ public final class RepositorioSqlite {
         }
     }
 
+    /**
+     * Cambia nombre, apellidos y teléfono de un cliente ya guardado. Sus ventas se conservan.
+     * El objeto en memoria solo se modifica si la base se actualizó bien.
+     */
+    public void modificarCliente(Cliente cliente, String nombre, String apellidoPaterno,
+                                 String apellidoMaterno, String telefono) {
+        Long id = idDe(cliente);
+        if (id == null) {
+            throw new ErrorBaseDatos("El cliente " + cliente + " no está guardado en la base de datos.");
+        }
+        String sql = "UPDATE cliente SET nombre = ?, apellido_paterno = ?, apellido_materno = ?, "
+                + "telefono = ? WHERE id = ?";
+        try (Connection con = bd.conectar(); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, nombre.trim());
+            ps.setString(2, apellidoPaterno.trim());
+            ps.setString(3, apellidoMaterno.trim());
+            ps.setString(4, telefono.trim());
+            ps.setLong(5, id);
+            if (ps.executeUpdate() != 1) {
+                throw new ErrorBaseDatos("El cliente " + cliente + " ya no existe en la base de datos.");
+            }
+        } catch (SQLException e) {
+            throw new ErrorBaseDatos("No se pudo modificar el cliente " + cliente, e);
+        }
+        cliente.modificar(nombre, apellidoPaterno, apellidoMaterno, telefono);
+    }
+
+    /** Elimina un cliente que no tenga ventas. Si tiene, hay que eliminar primero sus ventas. */
+    public void eliminarCliente(Cliente cliente) {
+        Long id = idDe(cliente);
+        if (id == null) {
+            throw new ErrorBaseDatos("El cliente " + cliente + " no está guardado en la base de datos.");
+        }
+        try (Connection con = bd.conectar()) {
+            int ventas;
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT COUNT(*) FROM venta WHERE cliente_id = ?")) {
+                ps.setLong(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    ventas = rs.getInt(1);
+                }
+            }
+            if (ventas > 0) {
+                throw new ErrorBaseDatos("No se puede eliminar a " + cliente + ": tiene " + ventas
+                        + " venta(s) registradas. Elimina primero esas ventas.");
+            }
+            try (PreparedStatement ps = con.prepareStatement("DELETE FROM cliente WHERE id = ?")) {
+                ps.setLong(1, id);
+                ps.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new ErrorBaseDatos("No se pudo eliminar el cliente " + cliente, e);
+        }
+        idsPorCliente.remove(cliente);
+        clientesPorId.remove(id);
+    }
+
+    // ------------------------------------------------------------------ ventas
+
     /** Guarda la venta con sus pagos en una sola transacción: o se guarda todo o nada. */
     public void guardarVenta(Venta venta) {
-        Long idConocido = idsPorCliente.get(venta.cliente());
+        Long idConocido = idDe(venta.cliente());
         try (Connection con = bd.conectar()) {
             con.setAutoCommit(false);
             try {
@@ -128,6 +198,7 @@ public final class RepositorioSqlite {
                 if (idConocido == null) {
                     registrar(venta.cliente(), clienteId);   // solo después de confirmar
                 }
+                idsPorVenta.put(venta, ventaId);
             } catch (SQLException | RuntimeException e) {
                 con.rollback();
                 throw e;
@@ -135,6 +206,43 @@ public final class RepositorioSqlite {
         } catch (SQLException e) {
             throw new ErrorBaseDatos("No se pudo guardar la venta", e);
         }
+    }
+
+    /**
+     * Elimina la venta y sus pagos. La venta debe ser un objeto que se guardó o cargó con este
+     * repositorio (se localiza por identidad).
+     */
+    public void eliminarVenta(Venta venta) {
+        Long id = idsPorVenta.get(venta);
+        if (id == null) {
+            throw new ErrorBaseDatos("Esa venta no está guardada en la base de datos.");
+        }
+        try (Connection con = bd.conectar();
+             PreparedStatement ps = con.prepareStatement("DELETE FROM venta WHERE id = ?")) {   // sus pagos se van en cascada
+            ps.setLong(1, id);
+            if (ps.executeUpdate() != 1) {
+                throw new ErrorBaseDatos("Esa venta ya no existe en la base de datos.");
+            }
+        } catch (SQLException e) {
+            throw new ErrorBaseDatos("No se pudo eliminar la venta", e);
+        }
+        idsPorVenta.remove(venta);
+    }
+
+    // ------------------------------------------------------------------ internos
+
+    /** Id de la fila del cliente: primero por identidad; si no, por nombre igual. */
+    private Long idDe(Cliente cliente) {
+        Long id = idsPorCliente.get(cliente);
+        if (id != null) {
+            return id;
+        }
+        for (Map.Entry<Long, Cliente> entrada : clientesPorId.entrySet()) {
+            if (entrada.getValue().equals(cliente)) {
+                return entrada.getKey();
+            }
+        }
+        return null;
     }
 
     private void registrar(Cliente cliente, long id) {

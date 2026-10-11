@@ -19,6 +19,9 @@ import java.math.RoundingMode;
 import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -65,13 +68,16 @@ public class PanelNuevaVenta extends JPanel {
     private static final Pattern FORMATO_NOMBRE = Pattern.compile("[\\p{L}\\p{M} '\\u2019-]*");
     private static final Pattern FORMATO_NUMERO = Pattern.compile("[0-9]*([.,][0-9]*)?");
     private static final Pattern FORMATO_MONTO = Pattern.compile("[0-9]*([.,][0-9]{0,2})?");
+    private static final Pattern FORMATO_FECHA = Pattern.compile("[0-9/-]{0,10}");
+    private static final DateTimeFormatter FECHA_SALIDA = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+    private static final DateTimeFormatter FECHA_ENTRADA =
+            DateTimeFormatter.ofPattern("d-M-uuuu").withResolverStyle(ResolverStyle.STRICT);
 
     private final List<Cliente> clientes;
     private final Consumer<Venta> alGuardar;
-    private final Consumer<Cliente> alCrearCliente;
     private final JPanel contenido = new JPanel(new GridBagLayout());
+    private final JTextField txtFecha = new JTextField(10);
     private final JTextField txtCliente = new JTextField(24);
-    private final JButton btnAgregarCliente = new JButton("Agregar cliente");
     private final JButton btnCambiarCliente = new JButton("Cambiar");
     private final DefaultListModel<Cliente> modeloSugerencias = new DefaultListModel<>();
     private final JList<Cliente> listaSugerencias = new JList<>(modeloSugerencias);
@@ -97,16 +103,12 @@ public class PanelNuevaVenta extends JPanel {
     private Cliente clienteSeleccionado;
 
     public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar) {
-        this(clientes, alGuardar, clientes::add);
-    }
-
-    public PanelNuevaVenta(List<Cliente> clientes, Consumer<Venta> alGuardar,
-                           Consumer<Cliente> alCrearCliente) {
         this.clientes = clientes;
         this.alGuardar = alGuardar;
-        this.alCrearCliente = alCrearCliente;
 
         aplicarFiltro(txtCliente, FORMATO_NOMBRE);
+        aplicarFiltro(txtFecha, FORMATO_FECHA);
+        txtFecha.setText(fechaDeHoy());
         aplicarFiltro(txtPrecio, FORMATO_NUMERO);
         aplicarFiltro(txtCantidad, FORMATO_NUMERO);
         aplicarFiltro(txtMontoPago, FORMATO_MONTO);
@@ -140,25 +142,22 @@ public class PanelNuevaVenta extends JPanel {
         g.anchor = GridBagConstraints.WEST;
         g.fill = GridBagConstraints.HORIZONTAL;
 
-        fila(g, 0, "Cliente:", txtCliente);
-        btnAgregarCliente.addActionListener(e -> agregarCliente());
+        fila(g, 0, "Fecha (día-mes-año):", txtFecha);
+        fila(g, 1, "Cliente:", txtCliente);
         btnCambiarCliente.setToolTipText("Quitar el cliente seleccionado y elegir otro");
         btnCambiarCliente.setVisible(false);
         btnCambiarCliente.addActionListener(e -> cambiarClienteSeleccionado());
-        JPanel accionesCliente = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        accionesCliente.add(btnAgregarCliente);
-        accionesCliente.add(btnCambiarCliente);
         g.gridx = 2;
-        g.gridy = 0;
+        g.gridy = 1;
         g.weightx = 0;
         g.fill = GridBagConstraints.NONE;
-        contenido.add(accionesCliente, g);
-        fila(g, 1, "Planta:", cmbPlanta);
-        fila(g, 2, "Producto:", cmbProducto);
+        contenido.add(btnCambiarCliente, g);
+        fila(g, 2, "Planta:", cmbPlanta);
+        fila(g, 3, "Producto:", cmbProducto);
 
         GridBagConstraints ayuda = new GridBagConstraints();
         ayuda.gridx = 0;
-        ayuda.gridy = 3;
+        ayuda.gridy = 4;
         ayuda.gridwidth = 2;
         ayuda.anchor = GridBagConstraints.WEST;
         ayuda.insets = new Insets(0, 12, 10, 12);
@@ -167,16 +166,16 @@ public class PanelNuevaVenta extends JPanel {
         JPanel etiquetaCantidad = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         etiquetaCantidad.add(new JLabel("Cantidad:"));
         etiquetaCantidad.add(cmbUnidadCantidad);
-        fila(g, 4, etiquetaCantidad, txtCantidad);
-        fila(g, 5, "Precio por tonelada:", txtPrecio);
+        fila(g, 5, etiquetaCantidad, txtCantidad);
+        fila(g, 6, "Precio por tonelada:", txtPrecio);
 
         lblTotal.setFont(Estilo.TOTAL);
-        fila(g, 6, "Total:", lblTotal);
+        fila(g, 7, "Total:", lblTotal);
 
         btnGuardar.setPreferredSize(new Dimension(260, 60));
         btnGuardar.addActionListener(e -> guardar());
         g.gridx = 1;
-        g.gridy = 7;
+        g.gridy = 8;
         g.weightx = 1;
         g.fill = GridBagConstraints.NONE;
         g.anchor = GridBagConstraints.WEST;
@@ -207,6 +206,7 @@ public class PanelNuevaVenta extends JPanel {
         cmbPlanta.addActionListener(e -> actualizarEstado());
 
         txtCliente.getDocument().addDocumentListener(escuchar(this::actualizarSugerencias));
+        txtFecha.getDocument().addDocumentListener(escuchar(this::actualizarEstadoPagos));
 
         configurarNavegacionPorTab();
         actualizarEstado();
@@ -286,8 +286,8 @@ public class PanelNuevaVenta extends JPanel {
 
     private void configurarNavegacionPorTab() {
         List<JComponent> orden = List.of(
+                txtFecha,
                 txtCliente,
-                btnAgregarCliente,
                 btnCambiarCliente,
                 cmbPlanta,
                 cmbProducto,
@@ -493,28 +493,6 @@ public class PanelNuevaVenta extends JPanel {
         btnCambiarCliente.setVisible(!editable);
     }
 
-    private void agregarCliente() {
-        if (!modeloPagos.isEmpty()) {
-            int respuesta = JOptionPane.showConfirmDialog(this,
-                    "Al cambiar de cliente se quitarán los pagos capturados. ¿Deseas continuar?",
-                    "Agregar cliente", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-            if (respuesta != JOptionPane.YES_OPTION) {
-                return;
-            }
-        }
-
-        DialogoNuevoCliente dialogo = new DialogoNuevoCliente(
-                SwingUtilities.getWindowAncestor(this), clientes, alCrearCliente);
-        dialogo.setVisible(true);
-        Cliente cliente = dialogo.clienteCreado();
-        if (cliente == null) {
-            return;
-        }
-        modeloPagos.clear();
-        txtMontoPago.setText("");
-        seleccionarCliente(cliente);
-    }
-
     private void seleccionarCliente(Cliente cliente) {
         clienteSeleccionado = cliente;
         seleccionandoCliente = true;
@@ -609,7 +587,9 @@ public class PanelNuevaVenta extends JPanel {
         btnAgregarPago.setEnabled(puedeAgregarPago);
         btnQuitarPago.setEnabled(ventaCompleta && listaPagos.getSelectedIndex() >= 0);
 
-        if (!datosVentaCompletos()) {
+        if (!fechaValida()) {
+            lblSaldo.setText("Revisa la fecha: debe ser día-mes-año y no posterior a hoy.");
+        } else if (!datosVentaCompletos()) {
             lblSaldo.setText("Completa los datos de la venta para habilitar los pagos.");
         } else if (!totalCalculado) {
             lblSaldo.setText("El total debe ser mayor a $0.00 para registrar pagos.");
@@ -630,7 +610,8 @@ public class PanelNuevaVenta extends JPanel {
         BigDecimal precio = leerDecimal(txtPrecio);
         BigDecimal cantidad = leerDecimal(txtCantidad);
         UnidadCantidad unidad = (UnidadCantidad) cmbUnidadCantidad.getSelectedItem();
-        return clienteSeleccionado != null
+        return fechaValida()
+                && clienteSeleccionado != null
                 && cmbProducto.getSelectedItem() != null
                 && cmbPlanta.getSelectedItem() != null
                 && precio != null && precio.signum() > 0
@@ -693,6 +674,15 @@ public class PanelNuevaVenta extends JPanel {
         BigDecimal cantidad = leerDecimal(txtCantidad);
         UnidadCantidad unidad = (UnidadCantidad) cmbUnidadCantidad.getSelectedItem();
 
+        LocalDate fecha = leerFecha();
+        if (fecha == null) {
+            aviso("Escribe la fecha como día-mes-año, por ejemplo " + fechaDeHoy() + ".", txtFecha);
+            return;
+        }
+        if (fecha.isAfter(LocalDate.now())) {
+            aviso("La fecha de la venta no puede ser posterior a hoy.", txtFecha);
+            return;
+        }
         if (cliente == null) {
             aviso("Selecciona un cliente existente o agrega uno nuevo.", txtCliente);
             return;
@@ -734,6 +724,7 @@ public class PanelNuevaVenta extends JPanel {
 
         String confirmacion = "¿Confirmas guardar la venta de " + cliente + " por "
                 + MONEDA.format(totalActual) + "?\n\n"
+                + "Fecha: " + FECHA_SALIDA.format(fecha) + "\n"
                 + resumenPagosCapturados();
         int respuesta = JOptionPane.showConfirmDialog(this, confirmacion,
                 "Confirmar venta", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
@@ -742,7 +733,7 @@ public class PanelNuevaVenta extends JPanel {
         }
 
         try {
-            alGuardar.accept(new Venta(LocalDate.now(), cliente, producto, planta, precio,
+            alGuardar.accept(new Venta(fecha, cliente, producto, planta, precio,
                     cantidad, unidad, listaDePagos()));
         } catch (RuntimeException e) {
             JOptionPane.showMessageDialog(this,
@@ -771,6 +762,7 @@ public class PanelNuevaVenta extends JPanel {
     }
 
     private void limpiarCampos() {
+        txtFecha.setText(fechaDeHoy());
         clienteSeleccionado = null;
         establecerIdentidadEditable(true);
         txtCliente.setText("");
@@ -791,6 +783,50 @@ public class PanelNuevaVenta extends JPanel {
             pagos.add(modeloPagos.get(i));
         }
         return pagos;
+    }
+
+    private String fechaDeHoy() {
+        return FECHA_SALIDA.format(LocalDate.now());
+    }
+
+    /** La fecha escrita (acepta 9-10-2026, 09-10-2026 y 09/10/2026), o null si no es válida. */
+    private LocalDate leerFecha() {
+        try {
+            return LocalDate.parse(txtFecha.getText().trim().replace('/', '-'), FECHA_ENTRADA);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private boolean fechaValida() {
+        LocalDate fecha = leerFecha();
+        return fecha != null && !fecha.isAfter(LocalDate.now());
+    }
+
+    /**
+     * Se llama al volver a esta pestaña: si el cliente elegido se eliminó en la pestaña de
+     * Clientes se quita de la venta en curso, y si cambió de nombre se muestra el nombre nuevo.
+     */
+    public void refrescarClienteSeleccionado() {
+        if (clienteSeleccionado == null) {
+            return;
+        }
+        boolean sigueExistiendo = clientes.stream().anyMatch(c -> c == clienteSeleccionado);
+        if (!sigueExistiendo) {
+            clienteSeleccionado = null;
+            establecerIdentidadEditable(true);
+            txtCliente.setText("");
+            modeloPagos.clear();
+            txtMontoPago.setText("");
+            actualizarEstado();
+            return;
+        }
+        seleccionandoCliente = true;
+        try {
+            txtCliente.setText(clienteSeleccionado.toString());
+        } finally {
+            seleccionandoCliente = false;
+        }
     }
 
     private void aviso(String mensaje, JTextField campo) {
