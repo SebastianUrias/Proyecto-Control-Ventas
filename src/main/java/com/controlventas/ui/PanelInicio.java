@@ -2,6 +2,8 @@ package com.controlventas.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -9,6 +11,9 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.ContainerAdapter;
+import java.awt.event.ContainerEvent;
+import java.awt.event.MouseWheelListener;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
@@ -29,6 +34,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 import com.controlventas.model.Cliente;
@@ -45,6 +51,9 @@ public class PanelInicio extends JPanel {
     private final List<Venta> ventas;
     private final List<Cliente> clientes;
     private final Runnable alConsultarClientes;
+    private final PanelNuevaVenta panelNuevaVenta;
+    private final JScrollPane scrollInicio;
+    private final JPanel formularioVenta;
     private final JLabel ventasDia = new JLabel();
     private final JLabel ventasMes = new JLabel();
     private final JLabel ventasTotal = new JLabel();
@@ -59,10 +68,12 @@ public class PanelInicio extends JPanel {
         }
     };
 
-    public PanelInicio(List<Venta> ventas, List<Cliente> clientes, Runnable alConsultarClientes) {
+    public PanelInicio(List<Venta> ventas, List<Cliente> clientes, Runnable alConsultarClientes,
+                       PanelNuevaVenta panelNuevaVenta) {
         this.ventas = ventas;
         this.clientes = clientes;
         this.alConsultarClientes = alConsultarClientes;
+        this.panelNuevaVenta = panelNuevaVenta;
 
         setLayout(new BorderLayout());
         setBackground(Estilo.FONDO);
@@ -72,28 +83,76 @@ public class PanelInicio extends JPanel {
         contenido.setBackground(Estilo.FONDO);
         contenido.setBorder(BorderFactory.createEmptyBorder(22, 32, 30, 32));
 
-        contenido.add(crearTituloSeccion("Resumen de ventas"));
+        formularioVenta = crearFormularioVenta();
+        contenido.add(formularioVenta);
+        contenido.add(Box.createVerticalStrut(20));
+        contenido.add(crearTituloResumen());
         contenido.add(Box.createVerticalStrut(12));
         contenido.add(crearResumen());
         contenido.add(Box.createVerticalStrut(20));
         contenido.add(crearPanelCentral());
         contenido.add(Box.createVerticalStrut(20));
-        contenido.add(crearCatalogo());
-        contenido.add(Box.createVerticalStrut(20));
         contenido.add(crearVentasRecientes());
         contenido.add(Box.createVerticalStrut(14));
         contenido.add(crearClientes());
 
-        JScrollPane scroll = new JScrollPane(contenido);
-        scroll.setBorder(null);
-        scroll.getViewport().setBackground(Estilo.FONDO);
-        scroll.getVerticalScrollBar().setUnitIncrement(18);
-        add(scroll, BorderLayout.CENTER);
+        scrollInicio = new JScrollPane(contenido);
+        scrollInicio.setBorder(null);
+        scrollInicio.getViewport().setBackground(Estilo.FONDO);
+        scrollInicio.getVerticalScrollBar().setUnitIncrement(18);
+        add(scrollInicio, BorderLayout.CENTER);
+        instalarRuedaEnTodaLaPantalla(contenido);
         refrescarContenido();
     }
 
     public void refrescar() {
         refrescarContenido();
+    }
+
+    public void mostrarFormularioVenta() {
+        panelNuevaVenta.refrescarClienteSeleccionado();
+        SwingUtilities.invokeLater(() -> scrollInicio.getViewport()
+                .scrollRectToVisible(formularioVenta.getBounds()));
+    }
+
+    private JPanel crearFormularioVenta() {
+        JPanel seccion = tarjeta();
+        seccion.setLayout(new BorderLayout(0, 10));
+        seccion.add(crearTituloSeccion("Registrar nueva venta"), BorderLayout.NORTH);
+        seccion.add(panelNuevaVenta, BorderLayout.CENTER);
+        seccion.setAlignmentX(LEFT_ALIGNMENT);
+        return seccion;
+    }
+
+    private JLabel crearTituloResumen() {
+        JLabel titulo = new JLabel("Resumen de ventas", JLabel.CENTER);
+        titulo.setFont(new Font("Georgia", Font.BOLD, 18));
+        titulo.setForeground(Estilo.AZUL_OSCURO);
+        titulo.setAlignmentX(LEFT_ALIGNMENT);
+        return titulo;
+    }
+
+    private void instalarRuedaEnTodaLaPantalla(Component componente) {
+        MouseWheelListener desplazarPantalla = evento -> {
+            JScrollPane destino = scrollInicio;
+            int incremento = destino.getVerticalScrollBar().getUnitIncrement(evento.getWheelRotation());
+            destino.getVerticalScrollBar().setValue(
+                    destino.getVerticalScrollBar().getValue()
+                            + evento.getWheelRotation() * incremento * 3);
+            evento.consume();
+        };
+        componente.addMouseWheelListener(desplazarPantalla);
+        if (componente instanceof Container contenedor) {
+            contenedor.addContainerListener(new ContainerAdapter() {
+                @Override
+                public void componentAdded(ContainerEvent evento) {
+                    instalarRuedaEnTodaLaPantalla(evento.getChild());
+                }
+            });
+            for (Component hijo : contenedor.getComponents()) {
+                instalarRuedaEnTodaLaPantalla(hijo);
+            }
+        }
     }
 
     private void refrescarContenido() {
@@ -141,40 +200,40 @@ public class PanelInicio extends JPanel {
     }
 
     private JPanel crearPanelCentral() {
-        JPanel graficaProductos = crearGrafica();
-        graficaProductos.setAlignmentX(LEFT_ALIGNMENT);
-        graficaProductos.setPreferredSize(new Dimension(900, 265));
-        return graficaProductos;
+        JPanel centro = new JPanel(new java.awt.GridLayout(1, 2, 14, 0));
+        centro.setOpaque(false);
+        centro.setAlignmentX(LEFT_ALIGNMENT);
+        centro.setPreferredSize(new Dimension(900, 270));
+        centro.setMaximumSize(new Dimension(Integer.MAX_VALUE, 270));
+        centro.add(crearGrafica());
+        centro.add(crearCatalogo());
+        return centro;
     }
 
     private JPanel crearGrafica() {
         JPanel tarjeta = tarjeta();
         tarjeta.setLayout(new BorderLayout(0, 10));
         tarjeta.add(crearTituloSeccion("Ventas por producto"), BorderLayout.NORTH);
-        grafica.setPreferredSize(new Dimension(900, 190));
+        grafica.setPreferredSize(new Dimension(500, 205));
         tarjeta.add(grafica, BorderLayout.CENTER);
         return tarjeta;
     }
 
     private JPanel crearCatalogo() {
-        JPanel seccion = new JPanel(new BorderLayout(0, 10));
-        seccion.setOpaque(false);
-        seccion.setAlignmentX(LEFT_ALIGNMENT);
-        seccion.add(crearTituloSeccion("Catálogo de productos"), BorderLayout.NORTH);
+        JPanel seccion = tarjeta();
+        seccion.setLayout(new BorderLayout(0, 10));
+        seccion.add(crearTituloSeccion("Productos disponibles"), BorderLayout.NORTH);
 
-        JPanel productos = new JPanel(new java.awt.GridLayout(1, Producto.values().length, 10, 0));
+        JPanel productos = new JPanel(new java.awt.GridLayout(Producto.values().length, 1, 0, 7));
         productos.setOpaque(false);
         for (Producto producto : Producto.values()) {
-            JPanel item = tarjeta();
-            item.setLayout(new BorderLayout(0, 8));
-            JLabel marca = new JLabel("PRODUCTO");
-            marca.setForeground(Estilo.AZUL);
-            marca.setFont(new Font("Segoe UI", Font.BOLD, 10));
             JLabel nombre = new JLabel(producto.toString());
-            nombre.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-            item.add(marca, BorderLayout.NORTH);
-            item.add(nombre, BorderLayout.CENTER);
-            productos.add(item);
+            nombre.setOpaque(true);
+            nombre.setBackground(new Color(232, 240, 250));
+            nombre.setForeground(Estilo.TEXTO);
+            nombre.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+            nombre.setBorder(BorderFactory.createEmptyBorder(7, 10, 7, 10));
+            productos.add(nombre);
         }
         seccion.add(productos, BorderLayout.CENTER);
         return seccion;

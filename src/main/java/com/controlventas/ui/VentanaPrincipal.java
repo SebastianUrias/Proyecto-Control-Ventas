@@ -6,8 +6,8 @@ import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Insets;
-import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -54,12 +54,6 @@ public class VentanaPrincipal extends JFrame {
             clientes.add(cliente);
         };
 
-        nuevaVenta = new PanelNuevaVenta(clientes,
-                venta -> {
-                    repositorio.guardarVenta(venta);
-                    ventas.add(venta);
-                });
-
         panelClientes = new PanelClientes(clientes, ventas, crearCliente,
                 (existente, propuesto) -> repositorio.modificarCliente(existente,
                         propuesto.nombre(), propuesto.apellidoPaterno(),
@@ -69,14 +63,23 @@ public class VentanaPrincipal extends JFrame {
                     clientes.removeIf(c -> c == cliente);
                 });
 
+        nuevaVenta = new PanelNuevaVenta(clientes,
+                venta -> {
+                    repositorio.guardarVenta(venta);
+                    ventas.add(venta);
+                    refrescarPanelInicio();
+                }, () -> {
+                    mostrarVista("clientes");
+                    return panelClientes.agregarCliente();
+                });
+
         eliminarVenta = new PanelEliminarVenta(ventas, venta -> {
             repositorio.eliminarVenta(venta);
             ventas.removeIf(v -> v == venta);
         });
 
-        panelInicio = new PanelInicio(ventas, clientes, () -> mostrarVista("clientes"));
+        panelInicio = new PanelInicio(ventas, clientes, () -> mostrarVista("clientes"), nuevaVenta);
         vistas.add(panelInicio, "inicio");
-        vistas.add(nuevaVenta, "venta");
         vistas.add(panelClientes, "clientes");
         vistas.add(new PanelReportes(ventas), "reportes");
         vistas.add(eliminarVenta, "eliminar");
@@ -150,7 +153,8 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void mostrarVista(String vista) {
-        ((CardLayout) vistas.getLayout()).show(vistas, vista);
+        String vistaContenedor = "venta".equals(vista) ? "inicio" : vista;
+        ((CardLayout) vistas.getLayout()).show(vistas, vistaContenedor);
         botonesNavegacion.forEach((id, boton) -> {
             boolean seleccionado = id.equals(vista)
                     || id.equals("ventas") && ("venta".equals(vista) || "eliminar".equals(vista));
@@ -160,12 +164,16 @@ public class VentanaPrincipal extends JFrame {
 
         switch (vista) {
             case "inicio" -> panelInicio.refrescar();
-            case "venta" -> nuevaVenta.refrescarClienteSeleccionado();
+            case "venta" -> panelInicio.mostrarFormularioVenta();
             case "clientes" -> panelClientes.refrescar();
             case "eliminar" -> eliminarVenta.refrescar();
             default -> {
                 // Los reportes consultan la misma lista de ventas en memoria.
             }
         }
+    }
+
+    private void refrescarPanelInicio() {
+        panelInicio.refrescar();
     }
 }

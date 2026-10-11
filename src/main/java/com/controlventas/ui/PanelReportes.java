@@ -10,10 +10,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -24,6 +22,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 
@@ -44,6 +44,7 @@ public class PanelReportes extends JPanel {
     private final JComboBox<String> cmbPeriodo = new JComboBox<>(PERIODOS);
     private final JComboBox<String> cmbTipoFiltro = new JComboBox<>(TIPOS_FILTRO);
     private final JComboBox<Object> cmbValorFiltro = new JComboBox<>();
+    private final JTextField txtBuscarCliente = new JTextField(20);
     private final JComboBox<String> cmbZona = new JComboBox<>(new String[]{"Guasave"});
     private final JComboBox<String> cmbAsesor =
             new JComboBox<>(new String[]{"Gaspar Angulo Cazarez"});
@@ -74,6 +75,9 @@ public class PanelReportes extends JPanel {
         JPanel seleccion = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 4));
         seleccion.add(new JLabel("Valor:"));
         seleccion.add(cmbValorFiltro);
+        seleccion.add(txtBuscarCliente);
+        txtBuscarCliente.setToolTipText("Escribe parte del nombre del cliente");
+        txtBuscarCliente.setVisible(false);
         JButton btnActualizar = new JButton("Actualizar");
         JButton btnPdf = new JButton("Exportar PDF");
         seleccion.add(btnActualizar);
@@ -94,11 +98,21 @@ public class PanelReportes extends JPanel {
         add(pie, BorderLayout.SOUTH);
 
         cmbTipoFiltro.addActionListener(e -> {
+            boolean filtroCliente = "Por cliente".equals(cmbTipoFiltro.getSelectedItem());
+            txtBuscarCliente.setVisible(filtroCliente);
+            cmbValorFiltro.setVisible(!filtroCliente);
+            if (filtroCliente) {
+                txtBuscarCliente.setText("");
+            }
             actualizarValoresFiltro();
             actualizarReporte();
+            seleccion.revalidate();
+            seleccion.repaint();
         });
         cmbPeriodo.addActionListener(e -> actualizarReporte());
         cmbValorFiltro.addActionListener(e -> actualizarReporte());
+        DocumentListener escuchaBusquedaCliente = AyudasUi.escuchar(this::actualizarReporte);
+        txtBuscarCliente.getDocument().addDocumentListener(escuchaBusquedaCliente);
         btnActualizar.addActionListener(e -> {
             actualizarValoresFiltro();
             actualizarReporte();
@@ -124,12 +138,6 @@ public class PanelReportes extends JPanel {
                     cmbValorFiltro.addItem(producto);
                 }
             }
-            case "Por cliente" -> {
-                Map<Cliente, Cliente> clientes = new LinkedHashMap<>();
-                ventas.forEach(venta -> clientes.putIfAbsent(venta.cliente(), venta.cliente()));
-                clientes.values().stream().sorted(Comparator.comparing(Cliente::toString))
-                        .forEach(cmbValorFiltro::addItem);
-            }
             default -> {
                 // "Todas las ventas" no requiere opciones adicionales.
             }
@@ -142,12 +150,18 @@ public class PanelReportes extends JPanel {
                 }
             }
         }
-        cmbValorFiltro.setEnabled(!"Todas las ventas".equals(tipo));
+        cmbValorFiltro.setEnabled(!"Todas las ventas".equals(tipo) && !"Por cliente".equals(tipo));
     }
 
     private void actualizarReporte() {
+        Object valorFiltro = "Por cliente".equals(cmbTipoFiltro.getSelectedItem())
+                ? txtBuscarCliente.getText().trim()
+                : cmbValorFiltro.getSelectedItem();
+        if (valorFiltro instanceof String texto && texto.isBlank()) {
+            valorFiltro = null;
+        }
         resultados = filtrarVentas(ventas, (String) cmbPeriodo.getSelectedItem(),
-                cmbValorFiltro.getSelectedItem());
+                valorFiltro);
         modelo.setRowCount(0);
         BigDecimal totalPagado = BigDecimal.ZERO;
         for (Venta venta : resultados) {
@@ -189,6 +203,11 @@ public class PanelReportes extends JPanel {
             if (valor instanceof Cliente cliente && !venta.cliente().equals(cliente)) {
                 continue;
             }
+            if (valor instanceof String clienteBuscado
+                    && !AyudasUi.clave(venta.cliente().toString())
+                            .contains(AyudasUi.clave(clienteBuscado))) {
+                continue;
+            }
             filtradas.add(venta);
         }
         filtradas.sort(Comparator.comparing(Venta::fecha).reversed());
@@ -226,7 +245,9 @@ public class PanelReportes extends JPanel {
 
     private String descripcionFiltro() {
         String tipo = (String) cmbTipoFiltro.getSelectedItem();
-        Object valor = cmbValorFiltro.getSelectedItem();
+        Object valor = "Por cliente".equals(tipo)
+                ? txtBuscarCliente.getText().trim()
+                : cmbValorFiltro.getSelectedItem();
         return "Todas las ventas".equals(tipo) || valor == null || TODOS.equals(valor)
                 ? tipo : tipo.substring("Por ".length()) + ": " + valor;
     }
