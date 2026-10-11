@@ -65,6 +65,7 @@ public class VentanaPrincipal extends JFrame {
                 venta -> {
                     repositorio.guardarVenta(venta);
                     ventas.add(venta);
+                    refrescarPanelInicio();
                 }, () -> {
                     mostrarVista("clientes");
                     return panelClientes.agregarCliente();
@@ -75,9 +76,8 @@ public class VentanaPrincipal extends JFrame {
             ventas.removeIf(v -> v == venta);
         });
 
-        panelInicio = new PanelInicio(ventas, clientes, () -> mostrarVista("clientes"));
+        panelInicio = new PanelInicio(ventas, clientes, () -> mostrarVista("clientes"), nuevaVenta);
         vistas.add(panelInicio, "inicio");
-        vistas.add(nuevaVenta, "venta");
         vistas.add(panelClientes, "clientes");
         vistas.add(new PanelReportes(ventas), "reportes");
         vistas.add(eliminarVenta, "eliminar");
@@ -95,7 +95,6 @@ public class VentanaPrincipal extends JFrame {
         JPanel navegacion = new JPanel(new FlowLayout(FlowLayout.RIGHT, 7, 0));
         navegacion.setOpaque(false);
         agregarBotonNavegacion(navegacion, "Inicio", "inicio");
-        agregarBotonNavegacion(navegacion, "Registrar venta", "venta");
         agregarBotonNavegacion(navegacion, "Clientes", "clientes");
         agregarBotonNavegacion(navegacion, "Reportes", "reportes");
         agregarBotonNavegacion(navegacion, "Eliminar venta", "eliminar");
@@ -128,7 +127,8 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void mostrarVista(String vista) {
-        ((CardLayout) vistas.getLayout()).show(vistas, vista);
+        String vistaContenedor = "venta".equals(vista) ? "inicio" : vista;
+        ((CardLayout) vistas.getLayout()).show(vistas, vistaContenedor);
         botonesNavegacion.forEach((id, boton) -> {
             boolean seleccionado = id.equals(vista);
             boton.setBackground(seleccionado ? Estilo.AMARILLO : Color.WHITE);
@@ -137,12 +137,16 @@ public class VentanaPrincipal extends JFrame {
 
         switch (vista) {
             case "inicio" -> panelInicio.refrescar();
-            case "venta" -> nuevaVenta.refrescarClienteSeleccionado();
+            case "venta" -> panelInicio.mostrarFormularioVenta();
             case "clientes" -> panelClientes.refrescar();
             case "eliminar" -> eliminarVenta.refrescar();
             default -> {
                 // Los reportes consultan la misma lista de ventas en memoria.
             }
         }
+    }
+
+    private void refrescarPanelInicio() {
+        panelInicio.refrescar();
     }
 }
