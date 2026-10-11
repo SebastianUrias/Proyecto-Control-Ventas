@@ -44,8 +44,12 @@ public class PanelReportes extends JPanel {
     private final JComboBox<String> cmbPeriodo = new JComboBox<>(PERIODOS);
     private final JComboBox<String> cmbTipoFiltro = new JComboBox<>(TIPOS_FILTRO);
     private final JComboBox<Object> cmbValorFiltro = new JComboBox<>();
+    private final JComboBox<String> cmbZona = new JComboBox<>(new String[]{"Guasave"});
+    private final JComboBox<String> cmbAsesor =
+            new JComboBox<>(new String[]{"Gaspar Angulo Cazarez"});
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new Object[]{"Fecha", "Cliente", "Teléfono", "Planta", "Producto", "Total vendido", "Pagado"}, 0) {
+            new Object[]{"Número de recibo", "Fecha", "Cliente", "Teléfono", "Planta",
+                    "Producto", "Total vendido", "Pagado"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JTable tabla = new JTable(modelo);
@@ -63,6 +67,10 @@ public class PanelReportes extends JPanel {
         periodo.add(cmbPeriodo);
         periodo.add(new JLabel("Tipo de reporte:"));
         periodo.add(cmbTipoFiltro);
+        periodo.add(new JLabel("Zona:"));
+        periodo.add(cmbZona);
+        periodo.add(new JLabel("Asesor:"));
+        periodo.add(cmbAsesor);
         JPanel seleccion = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 4));
         seleccion.add(new JLabel("Valor:"));
         seleccion.add(cmbValorFiltro);
@@ -77,6 +85,7 @@ public class PanelReportes extends JPanel {
         tabla.setRowHeight(34);
         tabla.setFillsViewportHeight(true);
         tabla.setAutoCreateRowSorter(true);
+        Estilo.estilizarEncabezadoTabla(tabla);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
 
         JPanel pie = new JPanel(new BorderLayout());
@@ -104,19 +113,26 @@ public class PanelReportes extends JPanel {
         String tipo = (String) cmbTipoFiltro.getSelectedItem();
         cmbValorFiltro.removeAllItems();
         cmbValorFiltro.addItem(TODOS);
-        if ("Por planta".equals(tipo)) {
-            for (Planta planta : Planta.values()) {
-                cmbValorFiltro.addItem(planta);
+        switch (tipo) {
+            case "Por planta" -> {
+                for (Planta planta : Planta.values()) {
+                    cmbValorFiltro.addItem(planta);
+                }
             }
-        } else if ("Por producto".equals(tipo)) {
-            for (Producto producto : Producto.values()) {
-                cmbValorFiltro.addItem(producto);
+            case "Por producto" -> {
+                for (Producto producto : Producto.values()) {
+                    cmbValorFiltro.addItem(producto);
+                }
             }
-        } else if ("Por cliente".equals(tipo)) {
-            Map<Cliente, Cliente> clientes = new LinkedHashMap<>();
-            ventas.forEach(venta -> clientes.putIfAbsent(venta.cliente(), venta.cliente()));
-            clientes.values().stream().sorted(Comparator.comparing(Cliente::toString))
-                    .forEach(cmbValorFiltro::addItem);
+            case "Por cliente" -> {
+                Map<Cliente, Cliente> clientes = new LinkedHashMap<>();
+                ventas.forEach(venta -> clientes.putIfAbsent(venta.cliente(), venta.cliente()));
+                clientes.values().stream().sorted(Comparator.comparing(Cliente::toString))
+                        .forEach(cmbValorFiltro::addItem);
+            }
+            default -> {
+                // "Todas las ventas" no requiere opciones adicionales.
+            }
         }
         if (seleccionado != null) {
             for (int i = 0; i < cmbValorFiltro.getItemCount(); i++) {
@@ -133,10 +149,10 @@ public class PanelReportes extends JPanel {
         resultados = filtrarVentas(ventas, (String) cmbPeriodo.getSelectedItem(),
                 cmbValorFiltro.getSelectedItem());
         modelo.setRowCount(0);
-        BigDecimal totalVendido = BigDecimal.ZERO;
         BigDecimal totalPagado = BigDecimal.ZERO;
         for (Venta venta : resultados) {
             modelo.addRow(new Object[]{
+                    venta.numeroRecibo(),
                     venta.fecha().format(FECHA),
                     venta.cliente().toString(),
                     venta.cliente().telefono(),
@@ -145,11 +161,9 @@ public class PanelReportes extends JPanel {
                     MONEDA.format(venta.total()),
                     MONEDA.format(venta.totalPagado())
             });
-            totalVendido = totalVendido.add(venta.total());
             totalPagado = totalPagado.add(venta.totalPagado());
         }
         lblResumen.setText(resultados.size() + (resultados.size() == 1 ? " venta" : " ventas")
-                + " — Total vendido: " + MONEDA.format(totalVendido)
                 + " — Total pagado: " + MONEDA.format(totalPagado));
     }
 
@@ -200,7 +214,8 @@ public class PanelReportes extends JPanel {
         }
         try {
             ReportePdf.generar(resultados, destino.toPath(),
-                    (String) cmbPeriodo.getSelectedItem(), descripcionFiltro());
+                    (String) cmbPeriodo.getSelectedItem(), descripcionFiltro(),
+                    (String) cmbZona.getSelectedItem(), (String) cmbAsesor.getSelectedItem());
             JOptionPane.showMessageDialog(this, "Reporte guardado en:\n" + destino.getAbsolutePath(),
                     "PDF generado", JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException | IllegalArgumentException ex) {

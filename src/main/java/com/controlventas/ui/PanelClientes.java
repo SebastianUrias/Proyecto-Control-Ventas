@@ -76,6 +76,7 @@ public class PanelClientes extends JPanel {
         tabla.setRowHeight(34);
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.getTableHeader().setReorderingAllowed(false);
+        Estilo.estilizarEncabezadoTabla(tabla);
         JScrollPane scroll = new JScrollPane(tabla);
         scroll.setPreferredSize(new Dimension(600, 300));
         add(scroll, BorderLayout.CENTER);
@@ -95,11 +96,15 @@ public class PanelClientes extends JPanel {
         btnModificar.addActionListener(e -> modificar());
         btnEliminar.addActionListener(e -> eliminar());
 
-        refrescar();
+        refrescarContenido();
     }
 
     /** Vuelve a leer la lista de clientes (hay que llamarlo si cambió desde otra pestaña). */
     public void refrescar() {
+        refrescarContenido();
+    }
+
+    private void refrescarContenido() {
         Cliente seleccionado = clienteSeleccionado();
         String filtro = AyudasUi.clave(txtBuscar.getText());
 

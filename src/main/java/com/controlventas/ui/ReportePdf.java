@@ -24,23 +24,25 @@ final class ReportePdf {
     private static final NumberFormat MONEDA =
             NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"));
     private static final float MARGEN = 36;
-    private static final float[] ANCHOS = {54, 115, 106, 90, 68, 92, 85, 110};
+    private static final float[] ANCHOS = {80, 66, 95, 90, 70, 60, 80, 74, 105};
     private static final String[] ENCABEZADOS = {
-            "Fecha", "Nombre", "Planta", "Producto", "Cantidad", "Precio unitario", "Total",
-            "Método de pago"
+            "Núm. recibo", "Fecha", "Nombre", "Planta", "Producto", "Cantidad",
+            "Precio unitario", "Total", "Método de pago"
     };
 
     private ReportePdf() { }
 
-    static void generar(List<Venta> ventas, Path destino, String periodo, String filtro) throws IOException {
+    static void generar(List<Venta> ventas, Path destino, String periodo, String filtro,
+                        String zona, String asesor) throws IOException {
         PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
         PDType1Font negrita = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
         Escritor escritor = new Escritor(regular, negrita);
         try (PDDocument documento = new PDDocument()) {
             escritor.documento = documento;
-            escritor.nuevaPagina(periodo, filtro);
+            escritor.nuevaPagina(periodo, filtro, zona, asesor);
             for (Venta venta : ventas) {
                 List<String> celdas = List.of(
+                        venta.numeroRecibo(),
                         FECHA.format(venta.fecha()),
                         venta.cliente().toString(),
                         venta.planta().toString(),
@@ -52,9 +54,9 @@ final class ReportePdf {
                                 .map(pago -> pago.tipo().toString())
                                 .distinct()
                                 .collect(Collectors.joining(", ")));
-                escritor.fila(celdas, periodo, filtro);
+                escritor.fila(celdas, periodo, filtro, zona, asesor);
             }
-            escritor.resumen(ventas, periodo, filtro);
+            escritor.resumen(ventas, periodo, filtro, zona, asesor);
             escritor.cerrarPagina();
             documento.save(destino.toFile());
         }
@@ -76,7 +78,8 @@ final class ReportePdf {
             this.negrita = negrita;
         }
 
-        private void nuevaPagina(String periodo, String filtro) throws IOException {
+        private void nuevaPagina(String periodo, String filtro, String zona, String asesor)
+                throws IOException {
             cerrarPagina();
             PDPage pagina = new PDPage(new PDRectangle(PDRectangle.LETTER.getHeight(),
                     PDRectangle.LETTER.getWidth()));
@@ -85,8 +88,29 @@ final class ReportePdf {
             y = pagina.getMediaBox().getHeight() - 38;
             texto("Reporte de ventas", MARGEN, y, negrita, 18);
             y -= 22;
-            texto("Periodo: " + periodo + "    Filtro: " + filtro, MARGEN, y, regular, 10);
-            y -= 16;
+            texto("Periodo: " + periodo, MARGEN, y, regular, 9);
+            y -= 14;
+            String tipoReporte = "Tipo de reporte: " + filtro;
+            String etiquetaZona = "Zona: " + zona;
+            String etiquetaAsesor = "Asesor de venta: " + asesor;
+            float anchoPagina = PDRectangle.LETTER.getWidth();
+            float anchoTipo = regular.getStringWidth(tipoReporte) * 9 / 1000;
+            float anchoZona = regular.getStringWidth(etiquetaZona) * 9 / 1000;
+            float xZona = Math.max(MARGEN + anchoTipo + 14,
+                    (anchoPagina - anchoZona) / 2);
+            float xAsesor = anchoPagina - MARGEN
+                    - regular.getStringWidth(etiquetaAsesor) * 9 / 1000;
+            if (xZona + anchoZona + 14 > xAsesor) {
+                texto(tipoReporte, MARGEN, y, regular, 9);
+                y -= 12;
+                texto(etiquetaZona, MARGEN, y, regular, 9);
+                texto(etiquetaAsesor, xAsesor, y, regular, 9);
+            } else {
+                texto(tipoReporte, MARGEN, y, regular, 9);
+                texto(etiquetaZona, xZona, y, regular, 9);
+                texto(etiquetaAsesor, xAsesor, y, regular, 9);
+            }
+            y -= 14;
             texto("Generado: " + FECHA.format(LocalDate.now()), MARGEN, y, regular, 9);
             y -= 18;
             encabezadoTabla();
@@ -106,7 +130,8 @@ final class ReportePdf {
             y -= 23;
         }
 
-        private void fila(List<String> celdas, String periodo, String filtro) throws IOException {
+        private void fila(List<String> celdas, String periodo, String filtro,
+                          String zona, String asesor) throws IOException {
             List<List<String>> lineas = new ArrayList<>();
             int maxLineas = 1;
             for (int i = 0; i < celdas.size(); i++) {
@@ -116,7 +141,7 @@ final class ReportePdf {
             }
             float alto = maxLineas * 10 + 5;
             if (y - alto < 43) {
-                nuevaPagina(periodo, filtro);
+                nuevaPagina(periodo, filtro, zona, asesor);
             }
             float base = y - 10;
             float x = MARGEN + 4;
@@ -130,9 +155,10 @@ final class ReportePdf {
             lineaHorizontal(y, suma(ANCHOS));
         }
 
-        private void resumen(List<Venta> ventas, String periodo, String filtro) throws IOException {
+        private void resumen(List<Venta> ventas, String periodo, String filtro,
+                             String zona, String asesor) throws IOException {
             if (y < 72) {
-                nuevaPagina(periodo, filtro);
+                nuevaPagina(periodo, filtro, zona, asesor);
             }
             java.math.BigDecimal vendido = ventas.stream().map(Venta::total)
                     .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);

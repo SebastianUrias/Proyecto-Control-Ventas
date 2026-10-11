@@ -67,6 +67,7 @@ public class PanelNuevaVenta extends JPanel {
     private static final NumberFormat MONEDA = NumberFormat.getCurrencyInstance(LOCALE_MX);
     private static final Pattern FORMATO_NOMBRE = Pattern.compile("[\\p{L}\\p{M} '\\u2019-]*");
     private static final Pattern FORMATO_NUMERO = Pattern.compile("[0-9]*([.,][0-9]*)?");
+    private static final Pattern FORMATO_RECIBO = Pattern.compile("[0-9]*");
     private static final Pattern FORMATO_MONTO = Pattern.compile("[0-9]*([.,][0-9]{0,2})?");
     private static final DateTimeFormatter FECHA_SALIDA = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final DateTimeFormatter FECHA_ENTRADA =
@@ -75,6 +76,7 @@ public class PanelNuevaVenta extends JPanel {
     private final List<Cliente> clientes;
     private final Consumer<Venta> alGuardar;
     private final JPanel contenido = new JPanel(new GridBagLayout());
+    private final JTextField txtNumeroRecibo = new JTextField(18);
     private final JTextField txtFecha = new JTextField(10);
     private final JTextField txtCliente = new JTextField(24);
     private final JButton btnCambiarCliente = new JButton("Cambiar");
@@ -106,6 +108,7 @@ public class PanelNuevaVenta extends JPanel {
         this.alGuardar = alGuardar;
 
         aplicarFiltro(txtCliente, FORMATO_NOMBRE);
+        aplicarFiltro(txtNumeroRecibo, FORMATO_RECIBO);
         ((AbstractDocument) txtFecha.getDocument()).setDocumentFilter(new FechaInputFilter(txtFecha));
         txtFecha.setText(fechaDeHoy());
         aplicarFiltro(txtPrecio, FORMATO_NUMERO);
@@ -141,22 +144,23 @@ public class PanelNuevaVenta extends JPanel {
         g.anchor = GridBagConstraints.WEST;
         g.fill = GridBagConstraints.HORIZONTAL;
 
-        fila(g, 0, "Fecha (día-mes-año):", txtFecha);
-        fila(g, 1, "Cliente:", txtCliente);
+        fila(g, 0, "Número de recibo:", txtNumeroRecibo);
+        fila(g, 1, "Fecha (día-mes-año):", txtFecha);
+        fila(g, 2, "Cliente:", txtCliente);
         btnCambiarCliente.setToolTipText("Quitar el cliente seleccionado y elegir otro");
         btnCambiarCliente.setVisible(false);
         btnCambiarCliente.addActionListener(e -> cambiarClienteSeleccionado());
         g.gridx = 2;
-        g.gridy = 1;
+        g.gridy = 2;
         g.weightx = 0;
         g.fill = GridBagConstraints.NONE;
         contenido.add(btnCambiarCliente, g);
-        fila(g, 2, "Planta:", cmbPlanta);
-        fila(g, 3, "Producto:", cmbProducto);
+        fila(g, 3, "Planta:", cmbPlanta);
+        fila(g, 4, "Producto:", cmbProducto);
 
         GridBagConstraints ayuda = new GridBagConstraints();
         ayuda.gridx = 0;
-        ayuda.gridy = 4;
+        ayuda.gridy = 5;
         ayuda.gridwidth = 2;
         ayuda.anchor = GridBagConstraints.WEST;
         ayuda.insets = new Insets(0, 12, 10, 12);
@@ -165,16 +169,16 @@ public class PanelNuevaVenta extends JPanel {
         JPanel etiquetaCantidad = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         etiquetaCantidad.add(new JLabel("Cantidad:"));
         etiquetaCantidad.add(cmbUnidadCantidad);
-        fila(g, 5, etiquetaCantidad, txtCantidad);
-        fila(g, 6, "Precio por tonelada:", txtPrecio);
+        fila(g, 6, etiquetaCantidad, txtCantidad);
+        fila(g, 7, "Precio unitario:", txtPrecio);
 
         lblTotal.setFont(Estilo.TOTAL);
-        fila(g, 7, "Total:", lblTotal);
+        fila(g, 8, "Total:", lblTotal);
 
         btnGuardar.setPreferredSize(new Dimension(260, 60));
         btnGuardar.addActionListener(e -> guardar());
         g.gridx = 1;
-        g.gridy = 8;
+        g.gridy = 9;
         g.weightx = 1;
         g.fill = GridBagConstraints.NONE;
         g.anchor = GridBagConstraints.WEST;
@@ -285,6 +289,7 @@ public class PanelNuevaVenta extends JPanel {
 
     private void configurarNavegacionPorTab() {
         List<JComponent> orden = List.of(
+                txtNumeroRecibo,
                 txtFecha,
                 txtCliente,
                 btnCambiarCliente,
@@ -673,7 +678,12 @@ public class PanelNuevaVenta extends JPanel {
         BigDecimal cantidad = leerDecimal(txtCantidad);
         UnidadCantidad unidad = (UnidadCantidad) cmbUnidadCantidad.getSelectedItem();
 
+        String numeroRecibo = txtNumeroRecibo.getText().trim();
         LocalDate fecha = leerFecha();
+        if (numeroRecibo.isEmpty()) {
+            aviso("Escribe el número de recibo.", txtNumeroRecibo);
+            return;
+        }
         if (fecha == null) {
             aviso("Escribe la fecha como día-mes-año, por ejemplo " + fechaDeHoy() + ".", txtFecha);
             return;
@@ -723,6 +733,7 @@ public class PanelNuevaVenta extends JPanel {
 
         String confirmacion = "¿Confirmas guardar la venta de " + cliente + " por "
                 + MONEDA.format(totalActual) + "?\n\n"
+                + "Número de recibo: " + numeroRecibo + "\n"
                 + "Fecha: " + FECHA_SALIDA.format(fecha) + "\n"
                 + resumenPagosCapturados();
         int respuesta = JOptionPane.showConfirmDialog(this, confirmacion,
@@ -732,7 +743,7 @@ public class PanelNuevaVenta extends JPanel {
         }
 
         try {
-            alGuardar.accept(new Venta(fecha, cliente, producto, planta, precio,
+            alGuardar.accept(new Venta(numeroRecibo, fecha, cliente, producto, planta, precio,
                     cantidad, unidad, listaDePagos()));
         } catch (RuntimeException e) {
             JOptionPane.showMessageDialog(this,
@@ -761,6 +772,7 @@ public class PanelNuevaVenta extends JPanel {
     }
 
     private void limpiarCampos() {
+        txtNumeroRecibo.setText("");
         txtFecha.setText(fechaDeHoy());
         clienteSeleccionado = null;
         establecerIdentidadEditable(true);

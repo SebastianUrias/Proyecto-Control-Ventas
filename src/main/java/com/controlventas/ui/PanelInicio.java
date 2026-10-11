@@ -14,8 +14,6 @@ import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.time.DayOfWeek;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -48,14 +46,13 @@ public class PanelInicio extends JPanel {
     private final List<Cliente> clientes;
     private final Runnable alConsultarClientes;
     private final JLabel ventasDia = new JLabel();
-    private final JLabel ventasSemana = new JLabel();
     private final JLabel ventasMes = new JLabel();
-    private final JLabel productoMasVendido = new JLabel();
+    private final JLabel ventasTotal = new JLabel();
     private final JLabel conteoClientes = new JLabel();
     private final GraficaProductos grafica = new GraficaProductos();
     private final Font fuenteValorTarjeta = new Font("Segoe UI", Font.BOLD, 18);
     private final DefaultTableModel modeloVentas = new DefaultTableModel(
-            new Object[]{"Fecha", "Cliente", "Producto", "Cantidad", "Total"}, 0) {
+            new Object[]{"Número de recibo", "Fecha", "Cliente", "Producto", "Cantidad", "Total"}, 0) {
         @Override
         public boolean isCellEditable(int fila, int columna) {
             return false;
@@ -92,28 +89,29 @@ public class PanelInicio extends JPanel {
         scroll.getViewport().setBackground(Estilo.FONDO);
         scroll.getVerticalScrollBar().setUnitIncrement(18);
         add(scroll, BorderLayout.CENTER);
-        refrescar();
+        refrescarContenido();
     }
 
     public void refrescar() {
+        refrescarContenido();
+    }
+
+    private void refrescarContenido() {
         BigDecimal totalDia = BigDecimal.ZERO;
-        BigDecimal totalSemana = BigDecimal.ZERO;
         BigDecimal totalMes = BigDecimal.ZERO;
+        BigDecimal totalAcumulado = BigDecimal.ZERO;
         Map<Producto, BigDecimal> volumenPorProducto = new EnumMap<>(Producto.class);
         for (Producto producto : Producto.values()) {
             volumenPorProducto.put(producto, BigDecimal.ZERO);
         }
 
         LocalDate hoy = LocalDate.now();
-        LocalDate inicioSemana = hoy.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         for (Venta venta : ventas) {
             BigDecimal toneladas = venta.toneladas();
             volumenPorProducto.merge(venta.producto(), toneladas, BigDecimal::add);
+            totalAcumulado = totalAcumulado.add(venta.total());
             if (venta.fecha().isEqual(hoy)) {
                 totalDia = totalDia.add(venta.total());
-            }
-            if (!venta.fecha().isBefore(inicioSemana) && !venta.fecha().isAfter(hoy)) {
-                totalSemana = totalSemana.add(venta.total());
             }
             if (venta.fecha().getYear() == hoy.getYear()
                     && venta.fecha().getMonth() == hoy.getMonth()) {
@@ -121,20 +119,9 @@ public class PanelInicio extends JPanel {
             }
         }
 
-        Producto masVendido = null;
-        BigDecimal mayorVolumen = BigDecimal.ZERO;
-        for (Producto producto : Producto.values()) {
-            BigDecimal cantidad = volumenPorProducto.get(producto);
-            if (cantidad.compareTo(mayorVolumen) > 0) {
-                mayorVolumen = cantidad;
-                masVendido = producto;
-            }
-        }
-
         ventasDia.setText(MONEDA.format(totalDia));
-        ventasSemana.setText(MONEDA.format(totalSemana));
         ventasMes.setText(MONEDA.format(totalMes));
-        productoMasVendido.setText(masVendido == null ? "Sin ventas" : masVendido.toString());
+        ventasTotal.setText(MONEDA.format(totalAcumulado));
         conteoClientes.setText(clientes.size()
                 + (clientes.size() == 1 ? " cliente registrado." : " clientes registrados."));
         grafica.setVolumenes(volumenPorProducto);
@@ -144,12 +131,11 @@ public class PanelInicio extends JPanel {
     }
 
     private JPanel crearResumen() {
-        JPanel tarjetas = new JPanel(new java.awt.GridLayout(1, 4, 12, 12));
+        JPanel tarjetas = new JPanel(new java.awt.GridLayout(1, 3, 12, 12));
         tarjetas.setOpaque(false);
         tarjetas.add(crearTarjeta("Ventas del día", ventasDia));
-        tarjetas.add(crearTarjeta("Ventas de la semana", ventasSemana));
         tarjetas.add(crearTarjeta("Ventas del mes", ventasMes));
-        tarjetas.add(crearTarjeta("Producto más vendido", productoMasVendido));
+        tarjetas.add(crearTarjeta("Venta total", ventasTotal));
         tarjetas.setAlignmentX(LEFT_ALIGNMENT);
         return tarjetas;
     }
@@ -182,7 +168,7 @@ public class PanelInicio extends JPanel {
             JPanel item = tarjeta();
             item.setLayout(new BorderLayout(0, 8));
             JLabel marca = new JLabel("PRODUCTO");
-            marca.setForeground(Estilo.VERDE);
+            marca.setForeground(Estilo.AZUL);
             marca.setFont(new Font("Segoe UI", Font.BOLD, 10));
             JLabel nombre = new JLabel(producto.toString());
             nombre.setFont(new Font("Segoe UI", Font.PLAIN, 14));
@@ -204,6 +190,7 @@ public class PanelInicio extends JPanel {
         tabla.setFillsViewportHeight(true);
         tabla.setAutoCreateRowSorter(true);
         tabla.getTableHeader().setReorderingAllowed(false);
+        Estilo.estilizarEncabezadoTabla(tabla);
         JScrollPane scroll = new JScrollPane(tabla);
         scroll.setBorder(BorderFactory.createLineBorder(Estilo.BORDE));
         tarjeta.add(scroll, BorderLayout.CENTER);
@@ -278,7 +265,7 @@ public class PanelInicio extends JPanel {
         panel.setOpaque(false);
         JLabel nombre = new JLabel(titulo);
         nombre.setFont(new Font("Georgia", Font.BOLD, 18));
-        nombre.setForeground(Estilo.VERDE_OSCURO);
+        nombre.setForeground(Estilo.AZUL_OSCURO);
         panel.add(nombre, BorderLayout.NORTH);
         return panel;
     }
@@ -301,6 +288,7 @@ public class PanelInicio extends JPanel {
         for (int i = 0; i < limite; i++) {
             Venta venta = recientes.get(i);
             modeloVentas.addRow(new Object[]{
+                    venta.numeroRecibo(),
                     FECHA.format(venta.fecha()),
                     venta.cliente().toString(),
                     venta.producto().toString(),
@@ -345,10 +333,10 @@ public class PanelInicio extends JPanel {
 
                 g.setColor(Estilo.TEXTO);
                 g.drawString(producto.toString(), 0, y + 15);
-                g.setColor(new Color(235, 240, 232));
+                g.setColor(new Color(226, 235, 246));
                 g.fillRoundRect(xBarra, y + 3, anchoDisponible, 12, 8, 8);
                 if (ancho > 0) {
-                    g.setColor(Estilo.VERDE);
+                    g.setColor(Estilo.AZUL);
                     g.fillRoundRect(xBarra, y + 3, ancho, 12, 8, 8);
                 }
                 g.setColor(Estilo.TEXTO_SECUNDARIO);

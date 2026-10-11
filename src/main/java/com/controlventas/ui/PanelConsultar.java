@@ -23,7 +23,6 @@ import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
 import com.controlventas.model.Cliente;
-import com.controlventas.model.Pago;
 import com.controlventas.model.Venta;
 
 public class PanelConsultar extends JPanel {
@@ -35,7 +34,8 @@ public class PanelConsultar extends JPanel {
     private final JTextField txtApellidoPaterno = new JTextField(14);
     private final JTextField txtApellidoMaterno = new JTextField(14);
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new Object[]{"Fecha", "Cliente", "Producto", "Planta", "Precio/ton", "Cantidad", "Total", "Pagos"}, 0) {
+            new Object[]{"Número de recibo", "Fecha", "Cliente", "Producto", "Planta",
+                    "Precio/ton", "Cantidad", "Total", "Pagos"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
     private final JLabel lblResumen = new JLabel("No se encontraron ventas.");
@@ -119,6 +119,7 @@ public class PanelConsultar extends JPanel {
         BigDecimal total = BigDecimal.ZERO;
         for (Venta venta : resultados) {
             modelo.addRow(new Object[]{
+                    venta.numeroRecibo(),
                     FECHA.format(venta.fecha()),
                     venta.cliente().toString(),
                     venta.producto().toString(),

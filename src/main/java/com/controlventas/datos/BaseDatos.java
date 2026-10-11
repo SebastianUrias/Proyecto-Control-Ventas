@@ -24,7 +24,7 @@ import java.util.stream.Stream;
  * conexiones olvidadas.
  */
 public final class BaseDatos {
-    private static final int VERSION_ESQUEMA = 1;
+    private static final int VERSION_ESQUEMA = 2;
     private static final String PREFIJO_RESPALDO = "ventas-";
     private static final String SUFIJO_RESPALDO = ".db";
     // Nombre del respaldo: ventas-dia-mes-año.db (por ejemplo ventas-09-10-2026.db)
@@ -139,6 +139,18 @@ public final class BaseDatos {
                     for (String sql : ESQUEMA_V1) {
                         st.executeUpdate(sql);
                     }
+                    st.execute("PRAGMA user_version = 1");
+                    con.commit();
+                    version = 1;
+                } catch (SQLException e) {
+                    con.rollback();
+                    throw e;
+                }
+            }
+            if (version == 1) {
+                con.setAutoCommit(false);
+                try (Statement st = con.createStatement()) {
+                    st.executeUpdate("ALTER TABLE venta ADD COLUMN numero_recibo TEXT NOT NULL DEFAULT ''");
                     st.execute("PRAGMA user_version = " + VERSION_ESQUEMA);
                     con.commit();
                 } catch (SQLException e) {

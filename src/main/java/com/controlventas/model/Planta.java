@@ -8,6 +8,7 @@ public enum Planta {
     CALLE_700("Planta Calle 700"),
     PROGRESO("Planta Progreso"),
     COREREPE("Planta Corerepe"),
+    JUAN_JOSE_RIOS("Planta Juan José Ríos"),
     Y("Planta Y");
 
     private final String nombre;

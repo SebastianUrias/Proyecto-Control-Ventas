@@ -26,10 +26,10 @@ public class VentanaPrincipal extends JFrame {
     private final List<Venta> ventas;
     private final JPanel vistas = new JPanel(new CardLayout());
     private final Map<String, JButton> botonesNavegacion = new LinkedHashMap<>();
-    private PanelInicio panelInicio;
-    private PanelNuevaVenta nuevaVenta;
-    private PanelClientes panelClientes;
-    private PanelEliminarVenta eliminarVenta;
+    private final PanelInicio panelInicio;
+    private final PanelNuevaVenta nuevaVenta;
+    private final PanelClientes panelClientes;
+    private final PanelEliminarVenta eliminarVenta;
 
     public VentanaPrincipal(RepositorioSqlite repositorio) {
         super("Control de Ventas");
@@ -83,7 +83,7 @@ public class VentanaPrincipal extends JFrame {
 
     private JPanel crearEncabezado() {
         JPanel encabezado = new JPanel(new BorderLayout(0, 22));
-        encabezado.setBackground(Estilo.VERDE_OSCURO);
+        encabezado.setBackground(Estilo.AZUL_OSCURO);
         encabezado.setBorder(BorderFactory.createEmptyBorder(14, 34, 24, 34));
 
         JPanel barra = new JPanel(new BorderLayout());
@@ -111,7 +111,7 @@ public class VentanaPrincipal extends JFrame {
 
     private void agregarBotonNavegacion(JPanel barra, String titulo, String vista) {
         JButton boton = new JButton(titulo);
-        boton.setForeground(Estilo.VERDE_FUERTE);
+        boton.setForeground(Estilo.AZUL_FUERTE);
         boton.setBackground(Color.WHITE);
         boton.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         boton.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
@@ -129,7 +129,7 @@ public class VentanaPrincipal extends JFrame {
         botonesNavegacion.forEach((id, boton) -> {
             boolean seleccionado = id.equals(vista);
             boton.setBackground(seleccionado ? Estilo.AMARILLO : Color.WHITE);
-            boton.setForeground(Estilo.VERDE_FUERTE);
+            boton.setForeground(Estilo.AZUL_FUERTE);
         });
 
         switch (vista) {

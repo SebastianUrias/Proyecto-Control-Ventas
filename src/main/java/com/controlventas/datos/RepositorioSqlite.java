@@ -74,7 +74,7 @@ public final class RepositorioSqlite {
         try (Connection con = bd.conectar()) {
             Map<Long, List<Pago>> pagosPorVenta = leerPagos(con);
             String sql = "SELECT id, fecha, cliente_id, producto, planta, precio_tonelada, "
-                    + "cantidad, unidad FROM venta ORDER BY fecha, id";
+                    + "cantidad, unidad, numero_recibo FROM venta ORDER BY fecha, id";
             try (Statement st = con.createStatement(); ResultSet rs = st.executeQuery(sql)) {
                 while (rs.next()) {
                     long id = rs.getLong(1);
@@ -84,6 +84,7 @@ public final class RepositorioSqlite {
                             throw new ErrorBaseDatos("no se encontró su cliente");
                         }
                         Venta venta = new Venta(
+                                rs.getString(9),
                                 LocalDate.parse(rs.getString(2)),
                                 cliente,
                                 Producto.valueOf(rs.getString(4)),
@@ -265,7 +266,7 @@ public final class RepositorioSqlite {
 
     private static long insertarVenta(Connection con, Venta venta, long clienteId) throws SQLException {
         String sql = "INSERT INTO venta (fecha, cliente_id, producto, planta, precio_tonelada, "
-                + "cantidad, unidad) VALUES (?, ?, ?, ?, ?, ?, ?)";
+                + "cantidad, unidad, numero_recibo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, venta.fecha().toString());
             ps.setLong(2, clienteId);
@@ -274,6 +275,7 @@ public final class RepositorioSqlite {
             ps.setString(5, venta.precioTonelada().toPlainString());
             ps.setString(6, venta.cantidad().toPlainString());
             ps.setString(7, venta.unidadCantidad().name());
+            ps.setString(8, venta.numeroRecibo());
             ps.executeUpdate();
             return ultimoId(con);
         }

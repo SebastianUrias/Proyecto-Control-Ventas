@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report-3.0.xsd" version="3.0" name="com.controlventas.ui.ReportePdfTest" time="0.47" tests="1" errors="0" skipped="0" failures="0">
+<testsuite xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://maven.apache.org/surefire/maven-surefire-plugin/xsd/surefire-test-report-3.0.xsd" version="3.0" name="com.controlventas.ui.ReportePdfTest" time="0.636" tests="1" errors="0" skipped="0" failures="0">
   <properties>
     <property name="java.specification.version" value="25"/>
     <property name="sun.cpu.isalist" value="amd64"/>
@@ -15,7 +15,7 @@
     <property name="user.country" value="MX"/>
     <property name="sun.java.launcher" value="SUN_STANDARD"/>
     <property name="sun.boot.library.path" value="C:\Program Files\Eclipse Adoptium\jdk-25.0.2.10-hotspot\bin"/>
-    <property name="sun.java.command" value="C:\Users\criss\AppData\Local\Temp\surefire10026090302301623304\surefirebooter-20261010194258808_3.jar C:\Users\criss\AppData\Local\Temp\surefire10026090302301623304 2026-10-10T19-42-58_626-jvmRun1 surefire-20261010194258808_1tmp surefire_0-20261010194258808_2tmp"/>
+    <property name="sun.java.command" value="C:\Users\criss\AppData\Local\Temp\surefire8542884095100779290\surefirebooter-20261010210136540_3.jar C:\Users\criss\AppData\Local\Temp\surefire8542884095100779290 2026-10-10T21-01-36_367-jvmRun1 surefire-20261010210136540_1tmp surefire_0-20261010210136540_2tmp"/>
     <property name="jdk.debug" value="release"/>
     <property name="test" value="com.controlventas.ui.ReportePdfTest"/>
     <property name="surefire.test.class.path" value="C:\Users\criss\OneDrive\Desktop\Proyecto-Control-Ventas\target\test-classes;C:\Users\criss\OneDrive\Desktop\Proyecto-Control-Ventas\target\classes;C:\Users\criss\.m2\repository\org\apache\pdfbox\pdfbox\3.0.6\pdfbox-3.0.6.jar;C:\Users\criss\.m2\repository\org\apache\pdfbox\pdfbox-io\3.0.6\pdfbox-io-3.0.6.jar;C:\Users\criss\.m2\repository\org\apache\pdfbox\fontbox\3.0.6\fontbox-3.0.6.jar;C:\Users\criss\.m2\repository\commons-logging\commons-logging\1.3.5\commons-logging-1.3.5.jar;C:\Users\criss\.m2\repository\org\junit\jupiter\junit-jupiter\5.10.2\junit-jupiter-5.10.2.jar;C:\Users\criss\.m2\repository\org\junit\jupiter\junit-jupiter-api\5.10.2\junit-jupiter-api-5.10.2.jar;C:\Users\criss\.m2\repository\org\opentest4j\opentest4j\1.3.0\opentest4j-1.3.0.jar;C:\Users\criss\.m2\repository\org\junit\platform\junit-platform-commons\1.10.2\junit-platform-commons-1.10.2.jar;C:\Users\criss\.m2\repository\org\apiguardian\apiguardian-api\1.1.2\apiguardian-api-1.1.2.jar;C:\Users\criss\.m2\repository\org\junit\jupiter\junit-jupiter-params\5.10.2\junit-jupiter-params-5.10.2.jar;C:\Users\criss\.m2\repository\org\junit\jupiter\junit-jupiter-engine\5.10.2\junit-jupiter-engine-5.10.2.jar;C:\Users\criss\.m2\repository\org\junit\platform\junit-platform-engine\1.10.2\junit-platform-engine-1.10.2.jar;C:\Users\criss\.m2\repository\org\xerial\sqlite-jdbc\3.46.1.0\sqlite-jdbc-3.46.1.0.jar;C:\Users\criss\.m2\repository\org\slf4j\slf4j-api\1.7.36\slf4j-api-1.7.36.jar;"/>
@@ -31,7 +31,7 @@
     <property name="line.separator" value="&#10;"/>
     <property name="java.vm.specification.vendor" value="Oracle Corporation"/>
     <property name="java.specification.name" value="Java Platform API Specification"/>
-    <property name="surefire.real.class.path" value="C:\Users\criss\AppData\Local\Temp\surefire10026090302301623304\surefirebooter-20261010194258808_3.jar"/>
+    <property name="surefire.real.class.path" value="C:\Users\criss\AppData\Local\Temp\surefire8542884095100779290\surefirebooter-20261010210136540_3.jar"/>
     <property name="user.script" value=""/>
     <property name="sun.management.compiler" value="HotSpot 64-Bit Tiered Compilers"/>
     <property name="java.runtime.version" value="25.0.2+10-LTS"/>
@@ -62,7 +62,7 @@
     <property name="sun.io.unicode.encoding" value="UnicodeLittle"/>
     <property name="java.class.version" value="69.0"/>
   </properties>
-  <testcase name="generaPdfConLasColumnasSolicitadasYLosMetodosDePago(Path)" classname="com.controlventas.ui.ReportePdfTest" time="0.441">
+  <testcase name="generaPdfConLasColumnasSolicitadasYLosMetodosDePago(Path)" classname="com.controlventas.ui.ReportePdfTest" time="0.608">
     <system-err><![CDATA[SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
 SLF4J: Defaulting to no-operation (NOP) logger implementation
 SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.

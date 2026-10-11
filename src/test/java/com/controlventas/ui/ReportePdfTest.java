@@ -23,7 +23,7 @@ import com.controlventas.model.Venta;
 class ReportePdfTest {
     @Test
     void generaPdfConLasColumnasSolicitadasYLosMetodosDePago(@TempDir Path directorio) throws Exception {
-        Venta venta = new Venta(
+        Venta venta = new Venta("20261008",
                 LocalDate.of(2026, 10, 8),
                 new Cliente("Ana", "López", ""),
                 Producto.AMONIACO,
@@ -36,10 +36,14 @@ class ReportePdfTest {
                         new Pago(TipoPago.TRANSFERENCIA, new BigDecimal("850"))));
         Path destino = directorio.resolve("reporte.pdf");
 
-        ReportePdf.generar(List.of(venta), destino, "Todas", "Todas las ventas");
+        ReportePdf.generar(List.of(venta), destino, "Todas", "Todas las ventas",
+                "Guasave", "Gaspar Angulo Cazarez");
 
         try (var documento = Loader.loadPDF(destino.toFile())) {
             String texto = new PDFTextStripper().getText(documento);
+            assertTrue(texto.contains("20261008"));
+            assertTrue(texto.contains("Asesor de venta: Gaspar Angulo Cazarez"));
+            assertTrue(texto.contains("Zona: Guasave"));
             assertTrue(texto.contains("Fecha"));
             assertTrue(texto.contains("Nombre"));
             assertTrue(texto.contains("Planta"));

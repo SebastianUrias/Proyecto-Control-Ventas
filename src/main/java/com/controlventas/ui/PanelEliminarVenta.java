@@ -38,7 +38,8 @@ public class PanelEliminarVenta extends JPanel {
 
     private final JTextField txtBuscar = new JTextField(24);
     private final DefaultTableModel modelo = new DefaultTableModel(
-            new Object[]{"Fecha", "Cliente", "Producto", "Planta", "Precio/ton", "Cantidad", "Total", "Pagos"}, 0) {
+            new Object[]{"Número de recibo", "Fecha", "Cliente", "Producto", "Planta",
+                    "Precio/ton", "Cantidad", "Total", "Pagos"}, 0) {
         @Override
         public boolean isCellEditable(int fila, int columna) {
             return false;
@@ -75,7 +76,7 @@ public class PanelEliminarVenta extends JPanel {
         tabla.getSelectionModel().addListSelectionListener(e -> btnEliminar.setEnabled(ventaSeleccionada() != null));
         btnEliminar.addActionListener(e -> eliminar());
 
-        refrescar();
+        refrescar(" ");
     }
 
     /** Vuelve a leer las ventas (hay que llamarlo si cambiaron desde otra pestaña). */
@@ -99,6 +100,7 @@ public class PanelEliminarVenta extends JPanel {
             }
             filas.add(venta);
             modelo.addRow(new Object[]{
+                    venta.numeroRecibo(),
                     FECHA.format(venta.fecha()),
                     venta.cliente().toString(),
                     venta.producto().toString(),
@@ -120,14 +122,26 @@ public class PanelEliminarVenta extends JPanel {
         if (venta == null) {
             return;
         }
-        String detalle = "¿Eliminar esta venta?\n\n"
-                + "Fecha: " + FECHA.format(venta.fecha()) + "\n"
-                + "Cliente: " + venta.cliente() + "\n"
-                + "Producto: " + venta.producto() + " — " + venta.planta() + "\n"
-                + "Cantidad: " + cantidad(venta) + "\n"
-                + "Total: " + MONEDA.format(venta.total()) + "\n"
-                + "Pagos: " + pagos(venta) + "\n\n"
-                + "Esta acción no se puede deshacer.";
+        String detalle = """
+                ¿Eliminar esta venta?
+
+                Número de recibo: %s
+                Fecha: %s
+                Cliente: %s
+                Producto: %s — %s
+                Cantidad: %s
+                Total: %s
+                Pagos: %s
+
+                Esta acción no se puede deshacer.""".formatted(
+                venta.numeroRecibo(),
+                FECHA.format(venta.fecha()),
+                venta.cliente(),
+                venta.producto(),
+                venta.planta(),
+                cantidad(venta),
+                MONEDA.format(venta.total()),
+                pagos(venta));
         if (!AyudasUi.confirmarEliminacion(this, detalle, "Eliminar venta")) {
             return;
         }

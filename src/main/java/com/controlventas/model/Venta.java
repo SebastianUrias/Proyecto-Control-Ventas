@@ -6,10 +6,12 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
-public record Venta(LocalDate fecha, Cliente cliente, Producto producto, Planta planta,
+public record Venta(String numeroRecibo, LocalDate fecha, Cliente cliente, Producto producto, Planta planta,
                     BigDecimal precioTonelada, BigDecimal cantidad, UnidadCantidad unidadCantidad,
                     List<Pago> pagos) {
     public Venta {
+        Objects.requireNonNull(numeroRecibo, "El número de recibo es obligatorio.");
+        numeroRecibo = numeroRecibo.trim();
         Objects.requireNonNull(fecha, "La fecha es obligatoria.");
         Objects.requireNonNull(cliente, "El cliente es obligatorio.");
         Objects.requireNonNull(producto, "El producto es obligatorio.");
@@ -18,6 +20,12 @@ public record Venta(LocalDate fecha, Cliente cliente, Producto producto, Planta 
         Objects.requireNonNull(cantidad, "La cantidad es obligatoria.");
         Objects.requireNonNull(unidadCantidad, "La unidad de cantidad es obligatoria.");
         pagos = List.copyOf(Objects.requireNonNull(pagos, "La lista de pagos es obligatoria."));
+    }
+
+    public Venta(LocalDate fecha, Cliente cliente, Producto producto, Planta planta,
+                 BigDecimal precioTonelada, BigDecimal cantidad, UnidadCantidad unidadCantidad,
+                 List<Pago> pagos) {
+        this("", fecha, cliente, producto, planta, precioTonelada, cantidad, unidadCantidad, pagos);
     }
 
     public Venta(LocalDate fecha, Cliente cliente, Producto producto, Planta planta,

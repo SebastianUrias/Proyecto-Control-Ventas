@@ -6,6 +6,8 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
@@ -21,6 +23,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
@@ -93,6 +96,12 @@ final class DialogoNuevoCliente extends JDialog {
         setLayout(new BorderLayout());
         add(campos, BorderLayout.CENTER);
         add(acciones, BorderLayout.SOUTH);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent evento) {
+                SwingUtilities.invokeLater(() -> txtCelular.requestFocusInWindow());
+            }
+        });
         getRootPane().setDefaultButton(guardar);
         getRootPane().getInputMap(JPanel.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke("ESCAPE"), "cancelar");

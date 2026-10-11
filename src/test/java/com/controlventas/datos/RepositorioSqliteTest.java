@@ -50,7 +50,8 @@ class RepositorioSqliteTest {
     }
 
     private static Venta ventaDeEjemplo(Cliente cliente) {
-        return new Venta(LocalDate.of(2026, 10, 5), cliente, Producto.AMONIACO, Planta.CALLE_700,
+        return new Venta("20261005", LocalDate.of(2026, 10, 5), cliente,
+                Producto.AMONIACO, Planta.CALLE_700,
                 new BigDecimal("17000"), new BigDecimal("1.2"), UnidadCantidad.TN,
                 List.of(new Pago(TipoPago.TERMINAL, new BigDecimal("10000.00")),
                         new Pago(TipoPago.EFECTIVO, new BigDecimal("10400.00"))));
@@ -80,6 +81,7 @@ class RepositorioSqliteTest {
         assertEquals(List.of(juan), clientes);
         assertEquals("6671234567", clientes.get(0).telefono());
         assertEquals(List.of(venta), ventas);
+        assertEquals("20261005", ventas.get(0).numeroRecibo());
         assertEquals(new BigDecimal("20400.00"), ventas.get(0).total());
         assertEquals(0, ventas.get(0).total().compareTo(ventas.get(0).totalPagado()));
     }
@@ -101,8 +103,9 @@ class RepositorioSqliteTest {
         new RepositorioSqlite(bd).guardarCliente(new Cliente("Ana", "Ruiz", "", "6670000000"));
 
         RepositorioSqlite sinCargar = new RepositorioSqlite(bd);
-        assertThrows(ErrorBaseDatos.class,
+        ErrorBaseDatos error = assertThrows(ErrorBaseDatos.class,
                 () -> sinCargar.guardarCliente(new Cliente("Ana", "Ruiz", "", "6671111111")));
+        assertTrue(error.getMessage().contains("cliente"));
     }
 
     @Test
@@ -133,7 +136,45 @@ class RepositorioSqliteTest {
         try (Connection con = segunda.conectar();
              Statement st = con.createStatement();
              ResultSet rs = st.executeQuery("PRAGMA user_version")) {
-            assertEquals(1, rs.getInt(1));
+            assertEquals(2, rs.getInt(1));
+        }
+    }
+
+    @Test
+    void migraLaBaseVersionUnoYConservaLasVentasExistentes() throws SQLException {
+        try (Connection con = java.sql.DriverManager.getConnection("jdbc:sqlite:" + archivo);
+             Statement st = con.createStatement()) {
+            st.execute("""
+                    CREATE TABLE venta (
+                        id INTEGER PRIMARY KEY,
+                        fecha TEXT NOT NULL,
+                        cliente_id INTEGER NOT NULL,
+                        producto TEXT NOT NULL,
+                        planta TEXT NOT NULL,
+                        precio_tonelada TEXT NOT NULL,
+                        cantidad TEXT NOT NULL,
+                        unidad TEXT NOT NULL
+                    )""");
+            st.execute("""
+                    INSERT INTO venta
+                    VALUES (1, '2026-10-05', 1, 'UREA', 'Y', '100', '1', 'TN')
+                    """);
+            st.execute("PRAGMA user_version = 1");
+        }
+
+        BaseDatos.abrir(archivo);
+
+        try (Connection con = BaseDatos.abrir(archivo).conectar();
+             Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery(
+                     "SELECT numero_recibo FROM venta WHERE id = 1")) {
+            assertTrue(rs.next());
+            assertEquals("", rs.getString(1));
+        }
+        try (Connection con = BaseDatos.abrir(archivo).conectar();
+             Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery("PRAGMA user_version")) {
+            assertEquals(2, rs.getInt(1));
         }
     }
 
@@ -254,8 +295,9 @@ class RepositorioSqliteTest {
         repo.guardarCliente(ana);
         repo.guardarCliente(juan);
 
-        assertThrows(ErrorBaseDatos.class,
+        ErrorBaseDatos error = assertThrows(ErrorBaseDatos.class,
                 () -> repo.modificarCliente(juan, "Ana", "Ruiz", "", "6671234567"));
+        assertTrue(error.getMessage().contains("modificar"));
 
         assertEquals("Juan Pérez López", juan.toString());       // en memoria sigue igual
         assertEquals(2, new RepositorioSqlite(BaseDatos.abrir(archivo)).cargarClientes().size());
@@ -291,7 +333,8 @@ class RepositorioSqliteTest {
         assertEquals(0, contar(bd, "venta"));
         assertEquals(0, contar(bd, "pago"));
         assertEquals(1, contar(bd, "cliente"));
-        assertThrows(ErrorBaseDatos.class, () -> reabierto.eliminarVenta(cargada));   // ya no existe
+        ErrorBaseDatos error = assertThrows(ErrorBaseDatos.class, () -> reabierto.eliminarVenta(cargada));
+        assertTrue(error.getMessage().contains("venta"));
     }
 
     @Test

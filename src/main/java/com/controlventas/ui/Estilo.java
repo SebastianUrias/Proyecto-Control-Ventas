@@ -6,16 +6,18 @@ import java.awt.Color;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.JTable;
+import javax.swing.table.DefaultTableCellRenderer;
 
 public class Estilo {
-    public static final Color VERDE_OSCURO = new Color(22, 62, 48);
-    public static final Color VERDE = new Color(53, 112, 79);
-    public static final Color VERDE_FUERTE = new Color(28, 105, 57);
+    public static final Color AZUL_OSCURO = new Color(42, 29, 111);
+    public static final Color AZUL = new Color(79, 145, 216);
+    public static final Color AZUL_FUERTE = new Color(43, 95, 163);
     public static final Color AMARILLO = new Color(245, 216, 133);
     public static final Color FONDO = new Color(247, 247, 240);
-    public static final Color TEXTO = new Color(37, 65, 53);
-    public static final Color TEXTO_SECUNDARIO = new Color(105, 121, 111);
-    public static final Color BORDE = new Color(225, 230, 221);
+    public static final Color TEXTO = new Color(42, 29, 82);
+    public static final Color TEXTO_SECUNDARIO = new Color(101, 119, 143);
+    public static final Color BORDE = new Color(218, 226, 237);
 
     public static final Font NORMAL = new Font("Segoe UI", Font.PLAIN, 16);
     public static final Font TOTAL = new Font("Segoe UI", Font.BOLD, 34);
@@ -29,20 +31,44 @@ public class Estilo {
         }
         UIManager.put("Panel.background", FONDO);
         UIManager.put("Label.foreground", TEXTO);
-        UIManager.put("Button.foreground", VERDE_FUERTE);
+        UIManager.put("Button.foreground", AZUL_FUERTE);
         UIManager.put("Button.horizontalAlignment", SwingConstants.CENTER);
         UIManager.put("Button.verticalAlignment", SwingConstants.CENTER);
         UIManager.put("TextField.background", Color.WHITE);
         UIManager.put("ComboBox.background", Color.WHITE);
         UIManager.put("Table.background", Color.WHITE);
-        UIManager.put("TableHeader.background", VERDE_OSCURO);
+        UIManager.put("TableHeader.background", AZUL_OSCURO);
         UIManager.put("TableHeader.foreground", Color.WHITE);
-        UIManager.put("Table.selectionBackground", new Color(220, 237, 224));
+        UIManager.put("Table.selectionBackground", new Color(222, 235, 250));
         UIManager.put("Table.selectionForeground", TEXTO);
         for (String k : new String[]{"Label.font", "TextField.font", "ComboBox.font", "Button.font",
                 "TabbedPane.font", "Table.font", "TableHeader.font",
                 "OptionPane.messageFont", "OptionPane.buttonFont"}) {
             UIManager.put(k, NORMAL);
         }
+    }
+
+    public static void estilizarEncabezadoTabla(JTable tabla) {
+        var encabezado = tabla.getTableHeader();
+        encabezado.setOpaque(true);
+        encabezado.setBackground(AZUL_OSCURO);
+        encabezado.setForeground(Color.WHITE);
+        encabezado.setFont(encabezado.getFont().deriveFont(Font.BOLD));
+        encabezado.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public java.awt.Component getTableCellRendererComponent(
+                    JTable tabla, Object valor, boolean seleccionado, boolean tieneFoco,
+                    int fila, int columna) {
+                super.getTableCellRendererComponent(
+                        tabla, valor, seleccionado, tieneFoco, fila, columna);
+                setOpaque(true);
+                setBackground(AZUL_OSCURO);
+                setForeground(Color.WHITE);
+                setFont(encabezado.getFont().deriveFont(Font.BOLD));
+                setHorizontalAlignment(SwingConstants.LEFT);
+                setBorder(UIManager.getBorder("TableHeader.cellBorder"));
+                return this;
+            }
+        });
     }
 }
