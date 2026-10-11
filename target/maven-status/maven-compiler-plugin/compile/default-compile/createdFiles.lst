@@ -40,5 +40,6 @@ com\controlventas\ui\PanelConsultar$1.class
 com\controlventas\ui\DialogoNuevoCliente$1.class
 com\controlventas\ui\PanelEliminarVenta.class
 com\controlventas\ui\PanelNuevaVenta$3.class
+com\controlventas\ui\FechaInputFilter.class
 com\controlventas\ui\PanelNuevaVenta$12.class
 com\controlventas\model\Pago.class

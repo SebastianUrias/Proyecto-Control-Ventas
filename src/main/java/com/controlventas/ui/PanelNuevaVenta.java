@@ -68,7 +68,6 @@ public class PanelNuevaVenta extends JPanel {
     private static final Pattern FORMATO_NOMBRE = Pattern.compile("[\\p{L}\\p{M} '\\u2019-]*");
     private static final Pattern FORMATO_NUMERO = Pattern.compile("[0-9]*([.,][0-9]*)?");
     private static final Pattern FORMATO_MONTO = Pattern.compile("[0-9]*([.,][0-9]{0,2})?");
-    private static final Pattern FORMATO_FECHA = Pattern.compile("[0-9/-]{0,10}");
     private static final DateTimeFormatter FECHA_SALIDA = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final DateTimeFormatter FECHA_ENTRADA =
             DateTimeFormatter.ofPattern("d-M-uuuu").withResolverStyle(ResolverStyle.STRICT);
@@ -107,7 +106,7 @@ public class PanelNuevaVenta extends JPanel {
         this.alGuardar = alGuardar;
 
         aplicarFiltro(txtCliente, FORMATO_NOMBRE);
-        aplicarFiltro(txtFecha, FORMATO_FECHA);
+        ((AbstractDocument) txtFecha.getDocument()).setDocumentFilter(new FechaInputFilter(txtFecha));
         txtFecha.setText(fechaDeHoy());
         aplicarFiltro(txtPrecio, FORMATO_NUMERO);
         aplicarFiltro(txtCantidad, FORMATO_NUMERO);
@@ -549,7 +548,7 @@ public class PanelNuevaVenta extends JPanel {
         txtCantidad.setEnabled(listo);
         cmbUnidadCantidad.setEnabled(listo);
         lblAyuda.setText(listo ? " "
-                : "Elige o agrega un cliente, una planta y un producto para capturar la cantidad y el precio.");
+                : "Elige un cliente existente, una planta y un producto para capturar la cantidad y el precio.");
         actualizarEstadoPagos();
     }
 
@@ -684,7 +683,7 @@ public class PanelNuevaVenta extends JPanel {
             return;
         }
         if (cliente == null) {
-            aviso("Selecciona un cliente existente o agrega uno nuevo.", txtCliente);
+            aviso("Selecciona un cliente existente. Los nuevos se agregan en la pestaña Clientes.", txtCliente);
             return;
         }
         if (planta == null) {
