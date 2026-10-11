@@ -1,11 +1,21 @@
 package com.controlventas.ui;
 
-import java.awt.Component;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Insets;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JFrame;
-import javax.swing.JTabbedPane;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 
 import com.controlventas.datos.RepositorioSqlite;
 import com.controlventas.model.Cliente;
@@ -14,31 +24,41 @@ import com.controlventas.model.Venta;
 public class VentanaPrincipal extends JFrame {
     private final List<Cliente> clientes;
     private final List<Venta> ventas;
+    private final JPanel vistas = new JPanel(new CardLayout());
+    private final Map<String, JButton> botonesNavegacion = new LinkedHashMap<>();
+    private PanelInicio panelInicio;
+    private PanelNuevaVenta nuevaVenta;
+    private PanelClientes panelClientes;
+    private PanelEliminarVenta eliminarVenta;
 
     public VentanaPrincipal(RepositorioSqlite repositorio) {
         super("Control de Ventas");
-        // Las listas en memoria se llenan desde la base y se mantienen al día:
-        // primero se cambia la base y solo si salió bien se cambia la lista.
         clientes = repositorio.cargarClientes();
         ventas = repositorio.cargarVentas();
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1100, 700);
+        setSize(1180, 780);
         setLocationRelativeTo(null);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
+
+        JPanel contenido = new JPanel(new BorderLayout());
+        contenido.setBackground(Estilo.FONDO);
+        contenido.add(crearEncabezado(), BorderLayout.NORTH);
+        contenido.add(vistas, BorderLayout.CENTER);
+        setContentPane(contenido);
 
         Consumer<Cliente> crearCliente = cliente -> {
             repositorio.guardarCliente(cliente);
             clientes.add(cliente);
         };
 
-        PanelNuevaVenta nuevaVenta = new PanelNuevaVenta(clientes,
+        nuevaVenta = new PanelNuevaVenta(clientes,
                 venta -> {
                     repositorio.guardarVenta(venta);
                     ventas.add(venta);
                 });
 
-        PanelClientes panelClientes = new PanelClientes(clientes, ventas, crearCliente,
+        panelClientes = new PanelClientes(clientes, ventas, crearCliente,
                 (existente, propuesto) -> repositorio.modificarCliente(existente,
                         propuesto.nombre(), propuesto.apellidoPaterno(),
                         propuesto.apellidoMaterno(), propuesto.telefono()),
@@ -47,27 +67,79 @@ public class VentanaPrincipal extends JFrame {
                     clientes.removeIf(c -> c == cliente);
                 });
 
-        PanelEliminarVenta eliminarVenta = new PanelEliminarVenta(ventas, venta -> {
+        eliminarVenta = new PanelEliminarVenta(ventas, venta -> {
             repositorio.eliminarVenta(venta);
             ventas.removeIf(v -> v == venta);
         });
 
-        JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Nueva venta", nuevaVenta);
-        tabs.addTab("Clientes", panelClientes);
-        tabs.addTab("Reportes", new PanelReportes(ventas));
-        tabs.addTab("Eliminar venta", eliminarVenta);
-        // Al entrar a una pestaña se vuelve a leer lo que pudo cambiar en otra.
-        tabs.addChangeListener(e -> {
-            Component activa = tabs.getSelectedComponent();
-            if (activa == nuevaVenta) {
-                nuevaVenta.refrescarClienteSeleccionado();
-            } else if (activa == panelClientes) {
-                panelClientes.refrescar();
-            } else if (activa == eliminarVenta) {
-                eliminarVenta.refrescar();
-            }
+        panelInicio = new PanelInicio(ventas, clientes, () -> mostrarVista("clientes"));
+        vistas.add(panelInicio, "inicio");
+        vistas.add(nuevaVenta, "venta");
+        vistas.add(panelClientes, "clientes");
+        vistas.add(new PanelReportes(ventas), "reportes");
+        vistas.add(eliminarVenta, "eliminar");
+        mostrarVista("inicio");
+    }
+
+    private JPanel crearEncabezado() {
+        JPanel encabezado = new JPanel(new BorderLayout(0, 22));
+        encabezado.setBackground(Estilo.VERDE_OSCURO);
+        encabezado.setBorder(BorderFactory.createEmptyBorder(14, 34, 24, 34));
+
+        JPanel barra = new JPanel(new BorderLayout());
+        barra.setOpaque(false);
+
+        JPanel navegacion = new JPanel(new FlowLayout(FlowLayout.RIGHT, 7, 0));
+        navegacion.setOpaque(false);
+        agregarBotonNavegacion(navegacion, "Inicio", "inicio");
+        agregarBotonNavegacion(navegacion, "Registrar venta", "venta");
+        agregarBotonNavegacion(navegacion, "Clientes", "clientes");
+        agregarBotonNavegacion(navegacion, "Reportes", "reportes");
+        agregarBotonNavegacion(navegacion, "Eliminar venta", "eliminar");
+        barra.add(navegacion, BorderLayout.EAST);
+        encabezado.add(barra, BorderLayout.NORTH);
+
+        JPanel hero = new JPanel(new BorderLayout());
+        hero.setOpaque(false);
+        JLabel titulo = new JLabel("Control de ventas");
+        titulo.setForeground(Color.WHITE);
+        titulo.setFont(new Font("Georgia", Font.BOLD, 36));
+        hero.add(titulo, BorderLayout.CENTER);
+        encabezado.add(hero, BorderLayout.CENTER);
+        return encabezado;
+    }
+
+    private void agregarBotonNavegacion(JPanel barra, String titulo, String vista) {
+        JButton boton = new JButton(titulo);
+        boton.setForeground(Estilo.VERDE_FUERTE);
+        boton.setBackground(Color.WHITE);
+        boton.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        boton.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        boton.setMargin(new Insets(0, 0, 0, 0));
+        boton.setFocusPainted(false);
+        boton.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        boton.setVerticalAlignment(javax.swing.SwingConstants.CENTER);
+        boton.addActionListener(e -> mostrarVista(vista));
+        botonesNavegacion.put(vista, boton);
+        barra.add(boton);
+    }
+
+    private void mostrarVista(String vista) {
+        ((CardLayout) vistas.getLayout()).show(vistas, vista);
+        botonesNavegacion.forEach((id, boton) -> {
+            boolean seleccionado = id.equals(vista);
+            boton.setBackground(seleccionado ? Estilo.AMARILLO : Color.WHITE);
+            boton.setForeground(Estilo.VERDE_FUERTE);
         });
-        add(tabs);
+
+        switch (vista) {
+            case "inicio" -> panelInicio.refrescar();
+            case "venta" -> nuevaVenta.refrescarClienteSeleccionado();
+            case "clientes" -> panelClientes.refrescar();
+            case "eliminar" -> eliminarVenta.refrescar();
+            default -> {
+                // Los reportes consultan la misma lista de ventas en memoria.
+            }
+        }
     }
 }
