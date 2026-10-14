@@ -7,12 +7,14 @@ com\controlventas\ui\PanelNuevaVenta$9.class
 com\controlventas\ui\DialogoNuevoCliente.class
 com\controlventas\ui\DialogoNuevoCliente$2.class
 com\controlventas\ui\PanelConsultar.class
+com\controlventas\ui\PanelNuevaVenta$16.class
 com\controlventas\model\Producto.class
 com\controlventas\ui\VentanaPrincipal.class
 com\controlventas\ui\PanelInicio$1.class
 com\controlventas\datos\BaseDatos.class
 com\controlventas\ui\AyudasUi.class
 com\controlventas\ui\PanelNuevaVenta$6.class
+com\controlventas\ui\PanelNuevaVenta$15.class
 com\controlventas\ui\PanelConsultar$1.class
 com\controlventas\ui\PanelNuevaVenta$3.class
 com\controlventas\ui\Estilo$1.class
@@ -22,6 +24,7 @@ com\controlventas\model\Pago.class
 com\controlventas\ui\PanelNuevaVenta$7.class
 com\controlventas\Main.class
 com\controlventas\ui\ReportePdf.class
+com\controlventas\ui\PanelClientes$3.class
 com\controlventas\model\Planta.class
 com\controlventas\ui\DialogoNuevoCliente$3.class
 com\controlventas\ui\PanelNuevaVenta$10.class
