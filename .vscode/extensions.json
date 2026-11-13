@@ -1,7 +1,6 @@
 {
     "recommendations": [
         "christian-kohler.path-intellisense",
-        "eamodio.gitlens",
         "eliverlara.andromeda",
         "esbenp.prettier-vscode",
         "ms-dotnettools.vscode-dotnet-runtime",
