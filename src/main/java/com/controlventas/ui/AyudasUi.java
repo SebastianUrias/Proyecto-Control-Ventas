@@ -3,6 +3,7 @@ package com.controlventas.ui;
 import java.awt.Component;
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import javax.swing.JOptionPane;
 import javax.swing.event.DocumentEvent;
@@ -11,6 +12,8 @@ import javax.swing.event.DocumentListener;
 /** Pequeñas utilidades compartidas por las pantallas. */
 final class AyudasUi {
     private static final Locale LOCALE_MX = Locale.forLanguageTag("es-MX");
+    private static final Pattern MARCAS_DIACRITICAS = Pattern.compile("\\p{M}+");
+    private static final Pattern ESPACIOS = Pattern.compile("\\s+");
 
     private AyudasUi() {
     }
@@ -42,9 +45,21 @@ final class AyudasUi {
         return respuesta == 0;
     }
 
+    /** Colapsa espacios repetidos y recorta extremos. */
+    static String normalizarEspacios(String texto) {
+        if (texto == null || texto.isEmpty()) {
+            return "";
+        }
+        return ESPACIOS.matcher(texto.trim()).replaceAll(" ");
+    }
+
     /** Texto sin tildes, en minúsculas y con espacios normalizados, para comparar y buscar. */
     static String clave(String texto) {
-        String sinAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        return sinAcentos.trim().replaceAll("\\s+", " ").toLowerCase(LOCALE_MX);
+        if (texto == null || texto.isEmpty()) {
+            return "";
+        }
+        String sinAcentos = MARCAS_DIACRITICAS.matcher(
+                Normalizer.normalize(texto, Normalizer.Form.NFD)).replaceAll("");
+        return normalizarEspacios(sinAcentos).toLowerCase(LOCALE_MX);
     }
 }

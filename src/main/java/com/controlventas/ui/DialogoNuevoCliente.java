@@ -8,7 +8,6 @@ import java.awt.Insets;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -180,8 +179,9 @@ final class DialogoNuevoCliente extends JDialog {
         }
 
         String nombreCompleto = (nombre + " " + paterno + " " + materno).trim();
+        String claveNueva = AyudasUi.clave(nombreCompleto);
         if (clientes.stream().anyMatch(cliente -> cliente != original
-                && clave(cliente.toString()).equals(clave(nombreCompleto)))) {
+                && AyudasUi.clave(cliente.toString()).equals(claveNueva))) {
             JOptionPane.showMessageDialog(this,
                     "Ya existe un cliente con ese nombre. Selecciónalo desde las sugerencias.",
                     "Cliente existente", JOptionPane.WARNING_MESSAGE);
@@ -203,12 +203,6 @@ final class DialogoNuevoCliente extends JDialog {
     }
 
     static String normalizarNombre(String texto) {
-        return texto.trim().replaceAll("\\s+", " ").toUpperCase(LOCALE_MX);
-    }
-
-    private static String clave(String texto) {
-        String sinAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "");
-        return sinAcentos.trim().replaceAll("\\s+", " ").toLowerCase(LOCALE_MX);
+        return AyudasUi.normalizarEspacios(texto).toUpperCase(LOCALE_MX);
     }
 }

@@ -207,6 +207,9 @@ public class PanelReportes extends JPanel {
             case "Año actual" -> hoy.withDayOfYear(1);
             default -> null;
         };
+        String filtroCliente = valorAplicado instanceof String clienteBuscado
+                ? AyudasUi.clave(clienteBuscado)
+                : null;
         List<Venta> filtradas = new ArrayList<>();
         for (Venta venta : ventas) {
             if (desde != null && (venta.fecha().isBefore(desde) || venta.fecha().isAfter(hoy))) {
@@ -221,9 +224,8 @@ public class PanelReportes extends JPanel {
             if (valorAplicado instanceof Cliente cliente && !venta.cliente().equals(cliente)) {
                 continue;
             }
-            if (valorAplicado instanceof String clienteBuscado
-                    && !AyudasUi.clave(venta.cliente().toString())
-                            .contains(AyudasUi.clave(clienteBuscado))) {
+            if (filtroCliente != null
+                    && !AyudasUi.clave(venta.cliente().toString()).contains(filtroCliente)) {
                 continue;
             }
             filtradas.add(venta);

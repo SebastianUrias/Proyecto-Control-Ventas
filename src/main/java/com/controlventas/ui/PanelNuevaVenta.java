@@ -17,7 +17,6 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -50,7 +49,6 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
-import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
@@ -221,7 +219,7 @@ public class PanelNuevaVenta extends JPanel {
         g.anchor = GridBagConstraints.WEST;
         contenido.add(btnGuardar, g);
 
-        DocumentListener calcular = escuchar(this::recalcular);
+        DocumentListener calcular = AyudasUi.escuchar(this::recalcular);
         txtPrecio.getDocument().addDocumentListener(calcular);
         txtCantidad.getDocument().addDocumentListener(calcular);
         cmbUnidadCantidad.addActionListener(e -> recalcular());
@@ -240,13 +238,13 @@ public class PanelNuevaVenta extends JPanel {
         });
 
         // La selección del cliente, planta y producto habilita la captura de cantidad y precio.
-        DocumentListener estado = escuchar(this::actualizarEstado);
+        DocumentListener estado = AyudasUi.escuchar(this::actualizarEstado);
         txtCliente.getDocument().addDocumentListener(estado);
         cmbProducto.addActionListener(e -> actualizarEstado());
         cmbPlanta.addActionListener(e -> actualizarEstado());
 
-        txtCliente.getDocument().addDocumentListener(escuchar(this::actualizarSugerencias));
-        txtFecha.getDocument().addDocumentListener(escuchar(this::actualizarEstadoPagos));
+        txtCliente.getDocument().addDocumentListener(AyudasUi.escuchar(this::actualizarSugerencias));
+        txtFecha.getDocument().addDocumentListener(AyudasUi.escuchar(this::actualizarEstadoPagos));
 
         configurarNavegacionPorTab();
         actualizarEstado();
@@ -568,7 +566,7 @@ public class PanelNuevaVenta extends JPanel {
         if (seleccionandoCliente) {
             return;
         }
-        String prefijo = clave(txtCliente.getText());
+        String prefijo = AyudasUi.clave(txtCliente.getText());
         modeloSugerencias.clear();
         if (prefijo.isEmpty()) {
             popupSugerencias.setVisible(false);
@@ -576,7 +574,7 @@ public class PanelNuevaVenta extends JPanel {
         }
 
         clientes.stream()
-                .filter(cliente -> clave(cliente.toString()).startsWith(prefijo))
+                .filter(cliente -> AyudasUi.clave(cliente.toString()).startsWith(prefijo))
                 .sorted(Comparator.comparing(Cliente::toString, String.CASE_INSENSITIVE_ORDER))
                 .forEach(modeloSugerencias::addElement);
 
@@ -657,25 +655,6 @@ public class PanelNuevaVenta extends JPanel {
         cmbPlanta.requestFocusInWindow();
     }
 
-    private static DocumentListener escuchar(Runnable accion) {
-        return new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                accion.run();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                accion.run();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                accion.run();
-            }
-        };
-    }
-
     // muestra un texto guía mientras no se haya elegido nada
     private static <T> void conTextoGuia(JComboBox<T> combo, String texto) {
         combo.setRenderer(new DefaultListCellRenderer() {
@@ -729,7 +708,9 @@ public class PanelNuevaVenta extends JPanel {
     private void actualizarEstadoPagos() {
         BigDecimal pagado = totalPagado();
         BigDecimal saldo = totalActual.subtract(pagado);
-        boolean ventaCompleta = datosVentaCompletos() && totalCalculado;
+        boolean fechaOk = fechaValida();
+        boolean datosCompletos = fechaOk && camposVentaCompletos();
+        boolean ventaCompleta = datosCompletos && totalCalculado;
         boolean puedeAgregarPago = ventaCompleta && saldo.signum() > 0;
         actualizarMontoSugerido(saldo, ventaCompleta);
         cmbTipoPago.setEnabled(ventaCompleta);
@@ -738,9 +719,9 @@ public class PanelNuevaVenta extends JPanel {
         btnAnadirFormaDePago.setEnabled(puedeAgregarPago);
         btnQuitarPago.setEnabled(ventaCompleta && listaPagos.getSelectedIndex() >= 0);
 
-        if (!fechaValida()) {
+        if (!fechaOk) {
             lblSaldo.setText("Revisa la fecha: debe ser día-mes-año y no posterior a hoy.");
-        } else if (!datosVentaCompletos()) {
+        } else if (!datosCompletos) {
             lblSaldo.setText("Completa los datos de la venta para habilitar los pagos.");
         } else if (!totalCalculado) {
             lblSaldo.setText("El total debe ser mayor a $0.00 para registrar pagos.");
@@ -750,17 +731,14 @@ public class PanelNuevaVenta extends JPanel {
             lblSaldo.setText("Saldo restante: " + MONEDA.format(saldo));
         }
 
-        btnGuardar.setEnabled(datosVentaCompletos()
-                && totalCalculado
-                && pagado.compareTo(totalActual) == 0);
+        btnGuardar.setEnabled(ventaCompleta && pagado.compareTo(totalActual) == 0);
     }
 
-    private boolean datosVentaCompletos() {
+    private boolean camposVentaCompletos() {
         BigDecimal precio = leerDecimal(txtPrecio);
         BigDecimal cantidad = leerDecimal(txtCantidad);
         UnidadCantidad unidad = (UnidadCantidad) cmbUnidadCantidad.getSelectedItem();
-        return fechaValida()
-                && clienteSeleccionado != null
+        return clienteSeleccionado != null
                 && cmbProducto.getSelectedItem() != null
                 && cmbPlanta.getSelectedItem() != null
                 && precio != null && precio.signum() > 0
@@ -939,12 +917,6 @@ public class PanelNuevaVenta extends JPanel {
             resumen.add(pago.tipo() + ": " + MONEDA.format(pago.monto()));
         }
         return "Pagos: " + String.join(", ", resumen);
-    }
-
-    private String clave(String texto) {
-        String sinAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "");
-        return sinAcentos.trim().replaceAll("\\s+", " ").toLowerCase(LOCALE_MX);
     }
 
     private void limpiarCampos() {

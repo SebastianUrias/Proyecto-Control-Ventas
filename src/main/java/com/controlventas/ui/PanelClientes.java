@@ -9,7 +9,9 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -80,28 +82,31 @@ public class PanelClientes extends JPanel {
         tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.getTableHeader().setReorderingAllowed(false);
         Estilo.estilizarEncabezadoTabla(tabla);
-        for (int columna = 0; columna < tabla.getColumnCount(); columna++) {
-            tabla.getColumnModel().getColumn(columna).setCellRenderer(new DefaultTableCellRenderer() {
-                @Override
-                public Component getTableCellRendererComponent(JTable tabla, Object valor,
-                        boolean seleccionado, boolean tieneFoco, int filaVista, int columnaVista) {
-                    super.getTableCellRendererComponent(tabla, valor, seleccionado, tieneFoco,
-                            filaVista, columnaVista);
-                    int filaModelo = tabla.convertRowIndexToModel(filaVista);
-                    boolean telefonoPendiente = ((Cliente) filas.get(filaModelo)).telefono().isBlank();
-                    if (seleccionado) {
-                        setBackground(tabla.getSelectionBackground());
-                        setForeground(tabla.getSelectionForeground());
-                    } else if (telefonoPendiente) {
-                        setBackground(new Color(255, 246, 220));
-                        setForeground(new Color(130, 82, 0));
-                    } else {
-                        setBackground(tabla.getBackground());
-                        setForeground(tabla.getForeground());
-                    }
-                    return this;
+        Color fondoPendiente = new Color(255, 246, 220);
+        Color textoPendiente = new Color(130, 82, 0);
+        DefaultTableCellRenderer renderizador = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable tabla, Object valor,
+                    boolean seleccionado, boolean tieneFoco, int filaVista, int columnaVista) {
+                super.getTableCellRendererComponent(tabla, valor, seleccionado, tieneFoco,
+                        filaVista, columnaVista);
+                int filaModelo = tabla.convertRowIndexToModel(filaVista);
+                boolean telefonoPendiente = filas.get(filaModelo).telefono().isBlank();
+                if (seleccionado) {
+                    setBackground(tabla.getSelectionBackground());
+                    setForeground(tabla.getSelectionForeground());
+                } else if (telefonoPendiente) {
+                    setBackground(fondoPendiente);
+                    setForeground(textoPendiente);
+                } else {
+                    setBackground(tabla.getBackground());
+                    setForeground(tabla.getForeground());
                 }
-            });
+                return this;
+            }
+        };
+        for (int columna = 0; columna < tabla.getColumnCount(); columna++) {
+            tabla.getColumnModel().getColumn(columna).setCellRenderer(renderizador);
         }
         JScrollPane scroll = new JScrollPane(tabla);
         scroll.setPreferredSize(new Dimension(600, 300));
@@ -133,28 +138,38 @@ public class PanelClientes extends JPanel {
     private void refrescarContenido() {
         Cliente seleccionado = clienteSeleccionado();
         String filtro = AyudasUi.clave(txtBuscar.getText());
+        Map<Cliente, Long> ventasPorCliente = contarVentasPorCliente();
+
+        record FilaCliente(Cliente cliente, String clave) {}
+        List<FilaCliente> visibles = new ArrayList<>(clientes.size());
+        long pendientesTelefono = 0;
+        for (Cliente cliente : clientes) {
+            if (cliente.telefono().isBlank()) {
+                pendientesTelefono++;
+            }
+            String clave = AyudasUi.clave(cliente.toString());
+            if (filtro.isEmpty() || clave.contains(filtro) || cliente.telefono().contains(filtro)) {
+                visibles.add(new FilaCliente(cliente, clave));
+            }
+        }
+        visibles.sort(Comparator.comparing(FilaCliente::clave));
 
         filas.clear();
         modelo.setRowCount(0);
-        clientes.stream()
-                .filter(c -> filtro.isEmpty()
-                        || AyudasUi.clave(c.toString()).contains(filtro)
-                        || c.telefono().contains(filtro))
-                .sorted(Comparator.comparing((Cliente c) -> AyudasUi.clave(c.toString())))
-                .forEach(c -> {
-                    filas.add(c);
-                    boolean telefonoPendiente = c.telefono().isBlank();
-                    modelo.addRow(new Object[]{
-                            (telefonoPendiente ? "● " : "") + c,
-                            telefonoPendiente ? "Sin teléfono" : c.telefono(),
-                            contarVentas(c)
-                    });
-                });
+        for (FilaCliente fila : visibles) {
+            Cliente cliente = fila.cliente();
+            filas.add(cliente);
+            boolean telefonoPendiente = cliente.telefono().isBlank();
+            modelo.addRow(new Object[]{
+                    (telefonoPendiente ? "● " : "") + cliente,
+                    telefonoPendiente ? "Sin teléfono" : cliente.telefono(),
+                    ventasPorCliente.getOrDefault(cliente, 0L)
+            });
+        }
 
         if (seleccionado != null) {
             seleccionar(seleccionado);
         }
-        long pendientesTelefono = clientes.stream().filter(c -> c.telefono().isBlank()).count();
         lblResumen.setText(clientes.size() + " cliente(s)"
                 + (filtro.isEmpty() ? "" : " — mostrando " + filas.size())
                 + (pendientesTelefono == 0 ? "" : "    ● " + pendientesTelefono
@@ -162,6 +177,14 @@ public class PanelClientes extends JPanel {
                                 ? " cliente pendiente de teléfono"
                                 : " clientes pendientes de teléfono")));
         actualizarBotones();
+    }
+
+    private Map<Cliente, Long> contarVentasPorCliente() {
+        Map<Cliente, Long> conteo = new HashMap<>();
+        for (Venta venta : ventas) {
+            conteo.merge(venta.cliente(), 1L, Long::sum);
+        }
+        return conteo;
     }
 
     private void agregar() {

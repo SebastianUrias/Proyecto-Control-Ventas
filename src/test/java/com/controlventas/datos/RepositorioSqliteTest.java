@@ -175,16 +175,17 @@ class RepositorioSqliteTest {
             st.execute("PRAGMA user_version = 1");
         }
 
-        BaseDatos.abrir(archivo);
+        BaseDatos bd = BaseDatos.abrir(archivo);
 
-        try (Connection con = BaseDatos.abrir(archivo).conectar();
+        assertTrue(Files.exists(bd.carpetaRespaldos().resolve("ventas-pre-migracion-v1.db")));
+        try (Connection con = bd.conectar();
              Statement st = con.createStatement();
              ResultSet rs = st.executeQuery(
                      "SELECT numero_recibo FROM venta WHERE id = 1")) {
             assertTrue(rs.next());
             assertEquals("", rs.getString(1));
         }
-        try (Connection con = BaseDatos.abrir(archivo).conectar();
+        try (Connection con = bd.conectar();
              Statement st = con.createStatement();
              ResultSet rs = st.executeQuery("PRAGMA user_version")) {
             assertEquals(2, rs.getInt(1));

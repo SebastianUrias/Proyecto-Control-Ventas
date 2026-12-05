@@ -20,7 +20,6 @@ import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -141,16 +140,20 @@ public class PanelInicio extends JPanel {
                             + evento.getWheelRotation() * incremento * 3);
             evento.consume();
         };
+        instalarRueda(componente, desplazarPantalla);
+    }
+
+    private void instalarRueda(Component componente, MouseWheelListener desplazarPantalla) {
         componente.addMouseWheelListener(desplazarPantalla);
         if (componente instanceof Container contenedor) {
             contenedor.addContainerListener(new ContainerAdapter() {
                 @Override
                 public void componentAdded(ContainerEvent evento) {
-                    instalarRuedaEnTodaLaPantalla(evento.getChild());
+                    instalarRueda(evento.getChild(), desplazarPantalla);
                 }
             });
             for (Component hijo : contenedor.getComponents()) {
-                instalarRuedaEnTodaLaPantalla(hijo);
+                instalarRueda(hijo, desplazarPantalla);
             }
         }
     }
@@ -338,14 +341,28 @@ public class PanelInicio extends JPanel {
         return tarjeta;
     }
 
+    private static final int MAX_VENTAS_RECIENTES = 8;
+
     private void actualizarVentasRecientes() {
         modeloVentas.setRowCount(0);
-        List<Venta> recientes = new ArrayList<>(ventas);
-        java.util.Collections.reverse(recientes);
-        recientes.sort(Comparator.comparing(Venta::fecha).reversed());
-        int limite = Math.min(8, recientes.size());
-        for (int i = 0; i < limite; i++) {
-            Venta venta = recientes.get(i);
+        List<Venta> recientes = new ArrayList<>(MAX_VENTAS_RECIENTES + 1);
+        for (int i = ventas.size() - 1; i >= 0; i--) {
+            Venta venta = ventas.get(i);
+            int tamano = recientes.size();
+            if (tamano == MAX_VENTAS_RECIENTES
+                    && !venta.fecha().isAfter(recientes.get(tamano - 1).fecha())) {
+                continue;
+            }
+            int pos = 0;
+            while (pos < tamano && !recientes.get(pos).fecha().isBefore(venta.fecha())) {
+                pos++;
+            }
+            recientes.add(pos, venta);
+            if (recientes.size() > MAX_VENTAS_RECIENTES) {
+                recientes.remove(MAX_VENTAS_RECIENTES);
+            }
+        }
+        for (Venta venta : recientes) {
             modeloVentas.addRow(new Object[]{
                     venta.numeroRecibo(),
                     FECHA.format(venta.fecha()),
@@ -358,7 +375,12 @@ public class PanelInicio extends JPanel {
     }
 
     private static class GraficaProductos extends JPanel {
+        private static final Producto[] PRODUCTOS = Producto.values();
+        private static final Font FUENTE_ETIQUETA = new Font("Segoe UI", Font.PLAIN, 12);
+        private static final Color FONDO_BARRA = new Color(226, 235, 246);
+
         private Map<Producto, BigDecimal> volumenes = Map.of();
+        private BigDecimal maximo = BigDecimal.ZERO;
 
         private GraficaProductos() {
             setOpaque(false);
@@ -366,6 +388,13 @@ public class PanelInicio extends JPanel {
 
         private void setVolumenes(Map<Producto, BigDecimal> volumenes) {
             this.volumenes = new EnumMap<>(volumenes);
+            BigDecimal max = BigDecimal.ZERO;
+            for (BigDecimal valor : volumenes.values()) {
+                if (valor.compareTo(max) > 0) {
+                    max = valor;
+                }
+            }
+            this.maximo = max;
             repaint();
         }
 
@@ -374,25 +403,24 @@ public class PanelInicio extends JPanel {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+            g.setFont(FUENTE_ETIQUETA);
 
-            BigDecimal maximo = volumenes.values().stream()
-                    .max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
-            int altoFila = Math.max(28, (getHeight() - 12) / Math.max(1, Producto.values().length));
+            int altoFila = Math.max(28, (getHeight() - 12) / Math.max(1, PRODUCTOS.length));
             int xBarra = Math.min(190, Math.max(140, getWidth() / 4));
             int anchoEtiqueta = 74;
             int anchoDisponible = Math.max(1, getWidth() - xBarra - anchoEtiqueta - 12);
+            double maximoDouble = maximo.doubleValue();
 
-            for (int i = 0; i < Producto.values().length; i++) {
-                Producto producto = Producto.values()[i];
+            for (int i = 0; i < PRODUCTOS.length; i++) {
+                Producto producto = PRODUCTOS[i];
                 BigDecimal cantidad = volumenes.getOrDefault(producto, BigDecimal.ZERO);
                 int y = 8 + i * altoFila;
                 int ancho = maximo.signum() == 0 ? 0
-                        : (int) (anchoDisponible * cantidad.doubleValue() / maximo.doubleValue());
+                        : (int) (anchoDisponible * cantidad.doubleValue() / maximoDouble);
 
                 g.setColor(Estilo.TEXTO);
                 g.drawString(producto.toString(), 0, y + 15);
-                g.setColor(new Color(226, 235, 246));
+                g.setColor(FONDO_BARRA);
                 g.fillRoundRect(xBarra, y + 3, anchoDisponible, 12, 8, 8);
                 if (ancho > 0) {
                     g.setColor(Estilo.AZUL);

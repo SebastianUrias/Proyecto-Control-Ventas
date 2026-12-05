@@ -24,11 +24,11 @@ Para ejecutar las pruebas desde el código fuente:
 mvn test
 ```
 
-## Crear instalador de Windows
+## Crear y actualizar el instalador de Windows
 
-El instalador incluye su propio runtime de Java: la laptop donde se instale no
-necesita tener Java ni Maven. Para generarlo, la computadora de desarrollo
-requiere JDK 25, Maven y WiX Toolset 3.11.2. Descarga
+El instalador incluye un runtime mínimo de Java generado con `jdeps` + `jlink`:
+la laptop donde se instale no necesita tener Java ni Maven. Para generarlo, la
+computadora de desarrollo requiere JDK 25, Maven y WiX Toolset 3.11.2. Descarga
 [`wix311-binaries.zip`](https://github.com/wixtoolset/wix3/releases/tag/wix3112rtm),
 descomprímelo y pasa a `-WixBinPath` la carpeta donde quedaron `candle.exe` y
 `light.exe`:
@@ -38,10 +38,25 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-exe.ps1 `
   -WixBinPath "C:\ruta\que\contiene\candle.exe"
 ```
 
-El instalador se genera en `dist\ControlVentas-1.0.0.exe`. Copia ese archivo a
-la laptop externa y ejecútalo; se instala solo para el usuario actual y crea
-accesos directos en el menú Inicio y el escritorio. La primera ejecución crea
-una base de datos vacía en `%APPDATA%\ControlVentas\ventas.db`. Para trasladar
-ventas existentes, copia también ese archivo de base de datos a la misma ruta
-en la laptop nueva antes de abrir la aplicación. Como el instalador no está
-firmado digitalmente, Windows puede mostrar una advertencia de SmartScreen.
+Cada compilación genera un instalador en `dist\ControlVentas-<versión>.exe` con
+una versión incremental automática (también puedes indicar `-AppVersion 1.0.1`
+u omitir pruebas con `-SkipTests`) y conserva el mismo `UpgradeCode` que la
+versión inicial `1.0.0`.
+
+### Instalar o actualizar en la laptop
+
+- **Primera instalación**: copia el `.exe` a la laptop y ejecútalo. Se instala
+  solo para el usuario actual en `%LOCALAPPDATA%\ControlVentas`, crea accesos
+  directos en el menú Inicio y el escritorio, y al abrirla por primera vez crea
+  la base de datos en `%APPDATA%\ControlVentas\ventas.db`.
+- **Actualizar una instalación existente**: cierra ControlVentas si está
+  abierta, copia el nuevo `.exe` a la laptop y ejecútalo. El instalador
+  reemplaza automáticamente la versión anterior con el código nuevo y **conserva
+  intactos** la base de datos `%APPDATA%\ControlVentas\ventas.db` y sus
+  respaldos en `%APPDATA%\ControlVentas\respaldos` (si una actualización cambia
+  el esquema de la base, además crea un respaldo previo automático antes de
+  migrar).
+- Para trasladar ventas existentes a otra laptop, copia `ventas.db` a
+  `%APPDATA%\ControlVentas\ventas.db` antes de abrir la aplicación. Como el
+  instalador no está firmado digitalmente, Windows puede mostrar una
+  advertencia de SmartScreen.

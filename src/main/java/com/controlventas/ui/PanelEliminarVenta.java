@@ -88,18 +88,18 @@ public class PanelEliminarVenta extends JPanel {
     private void refrescar(String mensaje) {
         String filtro = AyudasUi.clave(txtBuscar.getText());
 
-        // más recientes primero; a igual fecha, la última capturada arriba
-        List<Venta> ordenadas = new ArrayList<>(ventas);
-        Collections.reverse(ordenadas);
-        ordenadas.sort(Comparator.comparing(Venta::fecha).reversed());
-
         filas.clear();
-        modelo.setRowCount(0);
-        for (Venta venta : ordenadas) {
-            if (!filtro.isEmpty() && !AyudasUi.clave(venta.cliente().toString()).contains(filtro)) {
-                continue;
+        for (Venta venta : ventas) {
+            if (filtro.isEmpty() || AyudasUi.clave(venta.cliente().toString()).contains(filtro)) {
+                filas.add(venta);
             }
-            filas.add(venta);
+        }
+        // más recientes primero; a igual fecha, la última capturada arriba
+        Collections.reverse(filas);
+        filas.sort(Comparator.comparing(Venta::fecha).reversed());
+
+        modelo.setRowCount(0);
+        for (Venta venta : filas) {
             modelo.addRow(new Object[]{
                     venta.numeroRecibo(),
                     FECHA.format(venta.fecha()),

@@ -133,6 +133,9 @@ public final class BaseDatos {
                 throw new ErrorBaseDatos("La base de datos fue creada por una versión más nueva "
                         + "de la aplicación (esquema " + version + ").");
             }
+            if (version > 0 && version < VERSION_ESQUEMA) {
+                respaldarAntesDeMigrar(con, version);
+            }
             if (version == 0) {
                 con.setAutoCommit(false);
                 try (Statement st = con.createStatement()) {
@@ -158,8 +161,16 @@ public final class BaseDatos {
                     throw e;
                 }
             }
-        } catch (SQLException e) {
+        } catch (IOException | SQLException e) {
             throw new ErrorBaseDatos("No se pudo preparar la base de datos", e);
+        }
+    }
+
+    private void respaldarAntesDeMigrar(Connection con, int versionActual) throws IOException, SQLException {
+        Path destino = carpetaRespaldos().resolve(
+                PREFIJO_RESPALDO + "pre-migracion-v" + versionActual + SUFIJO_RESPALDO);
+        if (!Files.exists(destino)) {
+            copiarBase(con, destino);
         }
     }
 
@@ -171,23 +182,38 @@ public final class BaseDatos {
         Path carpeta = carpetaRespaldos();
         Path destino = carpeta.resolve(PREFIJO_RESPALDO + FECHA_RESPALDO.format(dia) + SUFIJO_RESPALDO);
         Path formatoAnterior = carpeta.resolve(PREFIJO_RESPALDO + dia + SUFIJO_RESPALDO);   // año-mes-día
-        Path temporal = carpeta.resolve(destino.getFileName() + ".tmp");
         try {
-            Files.createDirectories(carpeta);
             if (Files.exists(destino) || Files.exists(formatoAnterior)) {
                 return false;
             }
-            Files.deleteIfExists(temporal);
-            try (Connection con = conectar();
-                 PreparedStatement ps = con.prepareStatement("VACUUM INTO ?")) {
-                ps.setString(1, temporal.toString());
-                ps.execute();
+            try (Connection con = conectar()) {
+                copiarBase(con, destino);
             }
-            Files.move(temporal, destino, StandardCopyOption.ATOMIC_MOVE);
             podarRespaldos(carpeta, conservar);
             return true;
         } catch (IOException | SQLException e) {
             throw new ErrorBaseDatos("No se pudo crear el respaldo", e);
+        }
+    }
+
+    private static void copiarBase(Connection con, Path destino) throws IOException, SQLException {
+        Path carpeta = destino.getParent();
+        Files.createDirectories(carpeta);
+        Path temporal = carpeta.resolve(destino.getFileName() + ".tmp");
+        Files.deleteIfExists(temporal);
+        try {
+            try (PreparedStatement ps = con.prepareStatement("VACUUM INTO ?")) {
+                ps.setString(1, temporal.toString());
+                ps.execute();
+            }
+            Files.move(temporal, destino, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | SQLException e) {
+            try {
+                Files.deleteIfExists(temporal);
+            } catch (IOException limpieza) {
+                e.addSuppressed(limpieza);
+            }
+            throw e;
         }
     }
 

@@ -5,7 +5,6 @@ import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
-import java.text.Normalizer;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -79,9 +78,9 @@ public class PanelConsultar extends JPanel {
     }
 
     private void buscar() {
-        String nombre = clave(txtNombre.getText());
-        String paterno = clave(txtApellidoPaterno.getText());
-        String materno = clave(txtApellidoMaterno.getText());
+        String nombre = AyudasUi.clave(txtNombre.getText());
+        String paterno = AyudasUi.clave(txtApellidoPaterno.getText());
+        String materno = AyudasUi.clave(txtApellidoMaterno.getText());
         if (nombre.isEmpty() && paterno.isEmpty() && materno.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Escribe al menos un dato para buscar.",
                     "Falta información", JOptionPane.WARNING_MESSAGE);
@@ -102,15 +101,7 @@ public class PanelConsultar extends JPanel {
     }
 
     private boolean coincide(String valor, String filtro) {
-        return filtro.isEmpty() || clave(valor).contains(filtro);
-    }
-
-    private String clave(String texto) {
-        return Normalizer.normalize(texto, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "")
-                .trim()
-                .replaceAll("\\s+", " ")
-                .toLowerCase(Locale.forLanguageTag("es-MX"));
+        return filtro.isEmpty() || AyudasUi.clave(valor).contains(filtro);
     }
 
     private void mostrarResultados(List<Venta> resultados) {
