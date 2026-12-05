@@ -2,6 +2,7 @@ package com.controlventas.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
@@ -11,6 +12,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
+import javax.swing.JLabel;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 
@@ -68,6 +70,44 @@ class PanelReportesTest {
             assertEquals(moneda.format(new BigDecimal("1350")), tabla.getValueAt(0, 7));
             assertEquals("Cheque, Transferencia", tabla.getValueAt(0, 8));
         });
+    }
+
+    @Test
+    void resumenMuestraTotalVendidoYTotalToneladasEnLugarDeTotalPagado() throws Exception {
+        Venta primera = new Venta("1", LocalDate.now(),
+                new Cliente("Ana", "Lopez", ""), Producto.UREA, Planta.TRINIDAD,
+                new BigDecimal("4500"), new BigDecimal("300"), UnidadCantidad.KG,
+                List.of(new Pago(TipoPago.CHEQUE, new BigDecimal("500"))));
+        Venta segunda = new Venta("2", LocalDate.now(),
+                new Cliente("Luis", "Perez", ""), Producto.AMONIACO, Planta.TRINIDAD,
+                new BigDecimal("5000"), new BigDecimal("1.2"), UnidadCantidad.TN,
+                List.of(new Pago(TipoPago.TRANSFERENCIA, new BigDecimal("6000"))));
+
+        SwingUtilities.invokeAndWait(() -> {
+            PanelReportes panel = new PanelReportes(List.of(primera, segunda));
+            JLabel resumen = buscarResumen(panel);
+            NumberFormat moneda = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"));
+            assertTrue(resumen.getText().contains("2 ventas"));
+            assertTrue(resumen.getText().contains("Total vendido: " + moneda.format(new BigDecimal("7350"))));
+            assertTrue(resumen.getText().contains("Total Toneladas: 1.5 Tn"));
+            assertFalse(resumen.getText().contains("Total pagado"));
+            assertFalse(resumen.getText().contains("Total Pagado"));
+        });
+    }
+
+    private static JLabel buscarResumen(Container contenedor) {
+        for (Component componente : contenedor.getComponents()) {
+            if (componente instanceof JLabel etiqueta && etiqueta.getText().contains("ventas")) {
+                return etiqueta;
+            }
+            if (componente instanceof Container hijo) {
+                JLabel etiqueta = buscarResumen(hijo);
+                if (etiqueta != null) {
+                    return etiqueta;
+                }
+            }
+        }
+        return null;
     }
 
     private static JTable buscarTabla(Container contenedor) {

@@ -8,7 +8,7 @@ subcarpeta `respaldos`.
 
 La pestaña **Reportes** permite consultar los últimos 15 o 30 días, el año actual
 o todas las ventas, filtrar por planta, producto o cliente, y exportar el detalle
-con totales vendido y pagado a PDF.
+con totales vendido y de toneladas a PDF.
 
 ## Ejecutar desde el código fuente
 

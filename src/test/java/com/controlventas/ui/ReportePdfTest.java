@@ -1,5 +1,6 @@
 package com.controlventas.ui;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -54,6 +55,44 @@ class ReportePdfTest {
             assertTrue(texto.contains("Método de pago"));
             assertTrue(texto.contains("0.3 Tn"));
             assertTrue(texto.contains("Cheque, Transferencia"));
+            assertTrue(texto.contains("Total Toneladas: 0.3 Tn"));
+            assertFalse(texto.contains("Total pagado"));
+            assertFalse(texto.contains("Total Pagado"));
+        }
+    }
+
+    @Test
+    void resumenSumaToneladasEnLugarDeTotalPagado(@TempDir Path directorio) throws Exception {
+        Venta primera = new Venta("20261008",
+                LocalDate.of(2026, 10, 8),
+                new Cliente("Ana", "López", ""),
+                Producto.AMONIACO,
+                Planta.TRINIDAD,
+                new BigDecimal("4500"),
+                new BigDecimal("300"),
+                UnidadCantidad.KG,
+                List.of(new Pago(TipoPago.CHEQUE, new BigDecimal("500"))));
+        Venta segunda = new Venta("20261009",
+                LocalDate.of(2026, 10, 9),
+                new Cliente("Luis", "Pérez", ""),
+                Producto.UREA,
+                Planta.TRINIDAD,
+                new BigDecimal("5000"),
+                new BigDecimal("1.2"),
+                UnidadCantidad.TN,
+                List.of(new Pago(TipoPago.TRANSFERENCIA, new BigDecimal("6000"))));
+        Path destino = directorio.resolve("resumen-toneladas.pdf");
+
+        ReportePdf.generar(List.of(primera, segunda), destino, "Todas", "Todas las ventas",
+                "Guasave", "Gaspar Angulo Cazarez");
+
+        try (var documento = Loader.loadPDF(destino.toFile())) {
+            String texto = new PDFTextStripper().getText(documento);
+            assertTrue(texto.contains("Ventas: 2"));
+            assertTrue(texto.contains("Total vendido:"));
+            assertTrue(texto.contains("Total Toneladas: 1.5 Tn"));
+            assertFalse(texto.contains("Total pagado"));
+            assertFalse(texto.contains("Total Pagado"));
         }
     }
 }

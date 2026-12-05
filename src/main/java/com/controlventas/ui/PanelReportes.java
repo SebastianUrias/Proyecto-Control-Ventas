@@ -165,23 +165,28 @@ public class PanelReportes extends JPanel {
         resultados = filtrarVentas(ventas, (String) cmbPeriodo.getSelectedItem(),
                 valorFiltro);
         modelo.setRowCount(0);
-        BigDecimal totalPagado = BigDecimal.ZERO;
+        BigDecimal totalVendido = BigDecimal.ZERO;
+        BigDecimal totalToneladas = BigDecimal.ZERO;
         for (Venta venta : resultados) {
+            BigDecimal toneladas = venta.toneladas();
             modelo.addRow(new Object[]{
                     venta.numeroRecibo(),
                     venta.fecha().format(FECHA),
                     venta.cliente().toString(),
                     venta.planta().toString(),
                     venta.producto().toString(),
-                    venta.toneladas().stripTrailingZeros().toPlainString() + " Tn",
+                    toneladas.stripTrailingZeros().toPlainString() + " Tn",
                     MONEDA.format(venta.precioTonelada()) + " / Tn",
                     MONEDA.format(venta.total()),
                     metodosDePago(venta.pagos())
             });
-            totalPagado = totalPagado.add(venta.totalPagado());
+            totalVendido = totalVendido.add(venta.total());
+            totalToneladas = totalToneladas.add(toneladas);
         }
         lblResumen.setText(resultados.size() + (resultados.size() == 1 ? " venta" : " ventas")
-                + " — Total pagado: " + MONEDA.format(totalPagado));
+                + " — Total vendido: " + MONEDA.format(totalVendido)
+                + " — Total Toneladas: "
+                + totalToneladas.stripTrailingZeros().toPlainString() + " Tn");
     }
 
     private static String metodosDePago(List<Pago> pagos) {

@@ -1,6 +1,7 @@
 package com.controlventas.ui;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.text.NumberFormat;
 import java.time.LocalDate;
@@ -47,7 +48,7 @@ final class ReportePdf {
                         venta.cliente().toString(),
                         venta.planta().toString(),
                         venta.producto().toString(),
-                        venta.toneladas().stripTrailingZeros().toPlainString() + " Tn",
+                        toneladas(venta.toneladas()),
                         moneda(venta.precioTonelada()) + " / Tn",
                         moneda(venta.total()),
                         venta.pagos().isEmpty() ? "Sin pago" : venta.pagos().stream()
@@ -62,8 +63,12 @@ final class ReportePdf {
         }
     }
 
-    private static String moneda(java.math.BigDecimal monto) {
+    private static String moneda(BigDecimal monto) {
         return MONEDA.format(monto);
+    }
+
+    private static String toneladas(BigDecimal cantidad) {
+        return cantidad.stripTrailingZeros().toPlainString() + " Tn";
     }
 
     private static final class Escritor {
@@ -160,14 +165,14 @@ final class ReportePdf {
             if (y < 72) {
                 nuevaPagina(periodo, filtro, zona, asesor);
             }
-            java.math.BigDecimal vendido = ventas.stream().map(Venta::total)
-                    .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
-            java.math.BigDecimal pagado = ventas.stream().map(Venta::totalPagado)
-                    .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+            BigDecimal vendido = ventas.stream().map(Venta::total)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal totalToneladas = ventas.stream().map(Venta::toneladas)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
             y -= 20;
             texto("Ventas: " + ventas.size(), MARGEN, y, negrita, 10);
             texto("Total vendido: " + moneda(vendido), MARGEN + 190, y, negrita, 10);
-            texto("Total pagado: " + moneda(pagado), MARGEN + 430, y, negrita, 10);
+            texto("Total Toneladas: " + toneladas(totalToneladas), MARGEN + 430, y, negrita, 10);
         }
 
         private List<String> ajustar(String valor, PDType1Font fuente, float tamano, float ancho)
