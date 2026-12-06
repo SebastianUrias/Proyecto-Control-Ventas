@@ -3,16 +3,11 @@ package com.controlventas.ui;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.text.DecimalFormat;
-import java.text.NumberFormat;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -29,10 +24,6 @@ import com.controlventas.model.Venta;
 
 /** Pestaña para buscar una venta y eliminarla (con sus pagos). */
 public class PanelEliminarVenta extends JPanel {
-    private static final NumberFormat MONEDA = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"));
-    private static final DecimalFormat NUMERO = new DecimalFormat("#,##0.##");
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd-MM-yyyy");
-
     private final List<Venta> ventas;
     private final Consumer<Venta> alEliminar;
 
@@ -102,14 +93,14 @@ public class PanelEliminarVenta extends JPanel {
         for (Venta venta : filas) {
             modelo.addRow(new Object[]{
                     venta.numeroRecibo(),
-                    FECHA.format(venta.fecha()),
+                    Formatos.fechaTabla(venta.fecha()),
                     venta.cliente().toString(),
                     venta.producto().toString(),
                     venta.planta().toString(),
-                    MONEDA.format(venta.precioTonelada()) + "/Tn",
-                    cantidad(venta),
-                    MONEDA.format(venta.total()),
-                    pagos(venta)});
+                    Formatos.moneda(venta.precioTonelada()) + "/Tn",
+                    Formatos.cantidadConUnidad(venta),
+                    Formatos.moneda(venta.total()),
+                    Formatos.resumenPagos(venta.pagos())});
         }
         btnEliminar.setEnabled(false);
         lblResumen.setText(mensaje.isBlank()
@@ -136,13 +127,13 @@ public class PanelEliminarVenta extends JPanel {
 
                 Esta acción no se puede deshacer.""".formatted(
                 venta.numeroRecibo(),
-                FECHA.format(venta.fecha()),
+                Formatos.fechaTabla(venta.fecha()),
                 venta.cliente(),
                 venta.producto(),
                 venta.planta(),
-                cantidad(venta),
-                MONEDA.format(venta.total()),
-                pagos(venta));
+                Formatos.cantidadConUnidad(venta),
+                Formatos.moneda(venta.total()),
+                Formatos.resumenPagos(venta.pagos()));
         if (!AyudasUi.confirmarEliminacion(this, detalle, "Eliminar venta")) {
             return;
         }
@@ -160,18 +151,5 @@ public class PanelEliminarVenta extends JPanel {
     private Venta ventaSeleccionada() {
         int fila = tabla.getSelectedRow();
         return fila >= 0 && fila < filas.size() ? filas.get(fila) : null;
-    }
-
-    private static String cantidad(Venta venta) {
-        return NUMERO.format(venta.cantidad()) + " " + venta.unidadCantidad();
-    }
-
-    private static String pagos(Venta venta) {
-        if (venta.pagos().isEmpty()) {
-            return "Sin pagos";
-        }
-        return venta.pagos().stream()
-                .map(pago -> pago.tipo() + " " + MONEDA.format(pago.monto()))
-                .collect(Collectors.joining(", "));
     }
 }
