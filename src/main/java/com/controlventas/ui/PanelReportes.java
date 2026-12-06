@@ -1,17 +1,17 @@
 package com.controlventas.ui;
 
 import java.awt.BorderLayout;
+import java.awt.Cursor;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.io.IOException;
+import java.io.File;
 import java.math.BigDecimal;
-import java.text.NumberFormat;
+import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
+import java.util.concurrent.ExecutionException;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -23,21 +23,18 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 
+import com.controlventas.datos.RegistroErrores;
 import com.controlventas.model.Cliente;
-import com.controlventas.model.Pago;
 import com.controlventas.model.Planta;
 import com.controlventas.model.Producto;
-import com.controlventas.model.TipoPago;
 import com.controlventas.model.Venta;
 
 public class PanelReportes extends JPanel {
-    private static final Locale LOCALE_MX = Locale.forLanguageTag("es-MX");
-    private static final NumberFormat MONEDA = NumberFormat.getCurrencyInstance(LOCALE_MX);
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String TODOS = "Todos";
     private static final String[] PERIODOS = {"Últimos 15 días", "Últimos 30 días", "Año actual", "Todas"};
     private static final String[] TIPOS_FILTRO = {"Todas las ventas", "Por planta", "Por producto", "Por cliente"};
@@ -50,6 +47,7 @@ public class PanelReportes extends JPanel {
     private final JComboBox<String> cmbZona = new JComboBox<>(new String[]{"Guasave"});
     private final JComboBox<String> cmbAsesor =
             new JComboBox<>(new String[]{"Gaspar Angulo Cazarez"});
+    private final JButton btnPdf = new JButton("Exportar PDF");
     private final DefaultTableModel modelo = new DefaultTableModel(
             new Object[]{"Núm. recibo", "Fecha", "Nombre", "Planta", "Producto", "Cantidad",
                     "Precio unitario", "Total", "Método de pago"}, 0) {
@@ -81,7 +79,6 @@ public class PanelReportes extends JPanel {
         txtBuscarCliente.setToolTipText("Escribe parte del nombre del cliente");
         txtBuscarCliente.setVisible(false);
         JButton btnActualizar = new JButton("Actualizar");
-        JButton btnPdf = new JButton("Exportar PDF");
         seleccion.add(btnActualizar);
         seleccion.add(btnPdf);
         filtros.add(periodo);
@@ -90,7 +87,7 @@ public class PanelReportes extends JPanel {
 
         tabla.setRowHeight(34);
         tabla.setFillsViewportHeight(true);
-        tabla.setAutoCreateRowSorter(true);
+        tabla.setRowSorter(OrdenadoresTabla.paraReportes(modelo));
         Estilo.estilizarEncabezadoTabla(tabla);
         add(new JScrollPane(tabla), BorderLayout.CENTER);
 
@@ -106,8 +103,7 @@ public class PanelReportes extends JPanel {
             if (filtroCliente) {
                 txtBuscarCliente.setText("");
             }
-            actualizarValoresFiltro();
-            actualizarReporte();
+            refrescar();
             seleccion.revalidate();
             seleccion.repaint();
         });
@@ -115,11 +111,13 @@ public class PanelReportes extends JPanel {
         cmbValorFiltro.addActionListener(e -> actualizarReporte());
         DocumentListener escuchaBusquedaCliente = AyudasUi.escuchar(this::actualizarReporte);
         txtBuscarCliente.getDocument().addDocumentListener(escuchaBusquedaCliente);
-        btnActualizar.addActionListener(e -> {
-            actualizarValoresFiltro();
-            actualizarReporte();
-        });
+        btnActualizar.addActionListener(e -> refrescar());
         btnPdf.addActionListener(e -> exportarPdf());
+        refrescar();
+    }
+
+    /** Vuelve a sincronizar filtros y filas con la lista de ventas actual. */
+    public void refrescar() {
         actualizarValoresFiltro();
         actualizarReporte();
     }
@@ -171,30 +169,21 @@ public class PanelReportes extends JPanel {
             BigDecimal toneladas = venta.toneladas();
             modelo.addRow(new Object[]{
                     venta.numeroRecibo(),
-                    venta.fecha().format(FECHA),
+                    Formatos.fechaTabla(venta.fecha()),
                     venta.cliente().toString(),
                     venta.planta().toString(),
                     venta.producto().toString(),
-                    toneladas.stripTrailingZeros().toPlainString() + " Tn",
-                    MONEDA.format(venta.precioTonelada()) + " / Tn",
-                    MONEDA.format(venta.total()),
-                    metodosDePago(venta.pagos())
+                    Formatos.toneladas(toneladas),
+                    Formatos.moneda(venta.precioTonelada()) + " / Tn",
+                    Formatos.moneda(venta.total()),
+                    Formatos.metodosDePago(venta.pagos())
             });
             totalVendido = totalVendido.add(venta.total());
             totalToneladas = totalToneladas.add(toneladas);
         }
         lblResumen.setText(resultados.size() + (resultados.size() == 1 ? " venta" : " ventas")
-                + " — Total vendido: " + MONEDA.format(totalVendido)
-                + " — Total Toneladas: "
-                + totalToneladas.stripTrailingZeros().toPlainString() + " Tn");
-    }
-
-    private static String metodosDePago(List<Pago> pagos) {
-        return pagos.isEmpty() ? "Sin pago" : pagos.stream()
-                .map(Pago::tipo)
-                .map(TipoPago::toString)
-                .distinct()
-                .collect(java.util.stream.Collectors.joining(", "));
+                + " — Total vendido: " + Formatos.moneda(totalVendido)
+                + " — Total Toneladas: " + Formatos.toneladas(totalToneladas));
     }
 
     static List<Venta> filtrarVentas(List<Venta> ventas, String periodo, Object valor) {
@@ -234,33 +223,73 @@ public class PanelReportes extends JPanel {
         return filtradas;
     }
 
+    private List<Venta> resultadosEnOrdenVisible() {
+        List<Venta> ordenadas = new ArrayList<>(tabla.getRowCount());
+        for (int filaVista = 0; filaVista < tabla.getRowCount(); filaVista++) {
+            int filaModelo = tabla.convertRowIndexToModel(filaVista);
+            if (filaModelo >= 0 && filaModelo < resultados.size()) {
+                ordenadas.add(resultados.get(filaModelo));
+            }
+        }
+        return ordenadas;
+    }
+
     private void exportarPdf() {
         JFileChooser selector = new JFileChooser();
         selector.setDialogTitle("Guardar reporte PDF");
-        selector.setSelectedFile(new java.io.File("reporte-ventas.pdf"));
+        selector.setSelectedFile(new File("reporte-ventas.pdf"));
         selector.setFileFilter(new FileNameExtensionFilter("Documento PDF (*.pdf)", "pdf"));
         if (selector.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
         }
-        java.io.File destino = selector.getSelectedFile();
-        if (!destino.getName().toLowerCase(LOCALE_MX).endsWith(".pdf")) {
-            destino = new java.io.File(destino.getParentFile(), destino.getName() + ".pdf");
+        File destino = selector.getSelectedFile();
+        if (!destino.getName().toLowerCase(Formatos.LOCALE_MX).endsWith(".pdf")) {
+            destino = new File(destino.getParentFile(), destino.getName() + ".pdf");
         }
         if (destino.exists() && JOptionPane.showConfirmDialog(this,
                 "El archivo ya existe. ¿Deseas reemplazarlo?", "Confirmar reemplazo",
                 JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) {
             return;
         }
-        try {
-            ReportePdf.generar(resultados, destino.toPath(),
-                    (String) cmbPeriodo.getSelectedItem(), descripcionFiltro(),
-                    (String) cmbZona.getSelectedItem(), (String) cmbAsesor.getSelectedItem());
-            JOptionPane.showMessageDialog(this, "Reporte guardado en:\n" + destino.getAbsolutePath(),
-                    "PDF generado", JOptionPane.INFORMATION_MESSAGE);
-        } catch (IOException | IllegalArgumentException ex) {
-            JOptionPane.showMessageDialog(this, "No se pudo generar el PDF:\n" + ex.getMessage(),
-                    "Error al generar reporte", JOptionPane.ERROR_MESSAGE);
-        }
+
+        List<Venta> filasPdf = List.copyOf(resultadosEnOrdenVisible());
+        Path rutaDestino = destino.toPath();
+        String periodoSeleccionado = (String) cmbPeriodo.getSelectedItem();
+        String filtroDescripcion = descripcionFiltro();
+        String zonaSeleccionada = (String) cmbZona.getSelectedItem();
+        String asesorSeleccionado = (String) cmbAsesor.getSelectedItem();
+
+        btnPdf.setEnabled(false);
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                ReportePdf.generar(filasPdf, rutaDestino, periodoSeleccionado,
+                        filtroDescripcion, zonaSeleccionada, asesorSeleccionado);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                btnPdf.setEnabled(true);
+                setCursor(Cursor.getDefaultCursor());
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(PanelReportes.this,
+                            "Reporte guardado en:\n" + rutaDestino.toAbsolutePath(),
+                            "PDF generado", JOptionPane.INFORMATION_MESSAGE);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException ex) {
+                    Throwable causa = ex.getCause() != null ? ex.getCause() : ex;
+                    RegistroErrores.registrarError("Exportar reporte PDF", causa);
+                    JOptionPane.showMessageDialog(PanelReportes.this,
+                            "No se pudo generar el PDF:\n" + causa.getMessage(),
+                            "Error al generar reporte", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     private String descripcionFiltro() {

@@ -9,11 +9,15 @@ import java.awt.Container;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JTable;
+import javax.swing.RowSorter;
+import javax.swing.SortOrder;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
@@ -93,6 +97,65 @@ class PanelReportesTest {
             assertFalse(resumen.getText().contains("Total pagado"));
             assertFalse(resumen.getText().contains("Total Pagado"));
         });
+    }
+
+    @Test
+    void refrescarIncorporaNuevasVentasYOrdenaCorrectamentePorFechaTotalYCantidad() throws Exception {
+        List<Venta> ventas = new ArrayList<>();
+        ventas.add(new Venta("10", LocalDate.of(2026, 10, 2),
+                new Cliente("Ana", "Lopez", ""), Producto.UREA, Planta.TRINIDAD,
+                new BigDecimal("1000"), new BigDecimal("2"), UnidadCantidad.TN, List.of()));
+        ventas.add(new Venta("2", LocalDate.of(2026, 1, 5),
+                new Cliente("Luis", "Perez", ""), Producto.AMONIACO, Planta.TRINIDAD,
+                new BigDecimal("1000"), new BigDecimal("10"), UnidadCantidad.TN, List.of()));
+
+        SwingUtilities.invokeAndWait(() -> {
+            PanelReportes panel = new PanelReportes(ventas);
+            JComboBox<?> cmbPeriodo = buscarPeriodoCombo(panel);
+            cmbPeriodo.setSelectedItem("Todas");
+            JTable tabla = buscarTabla(panel);
+            assertEquals(2, tabla.getRowCount());
+
+            // Agregar una nueva venta y verificar refrescar()
+            ventas.add(new Venta("3", LocalDate.of(2026, 5, 1),
+                    new Cliente("Mario", "Diaz", ""), Producto.UREA, Planta.TRINIDAD,
+                    new BigDecimal("1000"), new BigDecimal("5"), UnidadCantidad.TN, List.of()));
+            panel.refrescar();
+            assertEquals(3, tabla.getRowCount());
+
+            // Ordenar por Fecha ascendente: 05/01/2026 debe ir antes que 01/05/2026 y 02/10/2026
+            tabla.getRowSorter().setSortKeys(List.of(new RowSorter.SortKey(1, SortOrder.ASCENDING)));
+            assertEquals("05/01/2026", tabla.getValueAt(0, 1));
+            assertEquals("01/05/2026", tabla.getValueAt(1, 1));
+            assertEquals("02/10/2026", tabla.getValueAt(2, 1));
+
+            // Ordenar por Cantidad ascendente: 2 Tn < 5 Tn < 10 Tn
+            tabla.getRowSorter().setSortKeys(List.of(new RowSorter.SortKey(5, SortOrder.ASCENDING)));
+            assertEquals("2 Tn", tabla.getValueAt(0, 5));
+            assertEquals("5 Tn", tabla.getValueAt(1, 5));
+            assertEquals("10 Tn", tabla.getValueAt(2, 5));
+
+            // Ordenar por Total ascendente: $2,000.00 < $5,000.00 < $10,000.00
+            tabla.getRowSorter().setSortKeys(List.of(new RowSorter.SortKey(7, SortOrder.ASCENDING)));
+            assertTrue(tabla.getValueAt(0, 7).toString().contains("2,000"));
+            assertTrue(tabla.getValueAt(1, 7).toString().contains("5,000"));
+            assertTrue(tabla.getValueAt(2, 7).toString().contains("10,000"));
+        });
+    }
+
+    private static JComboBox<?> buscarPeriodoCombo(Container contenedor) {
+        for (Component componente : contenedor.getComponents()) {
+            if (componente instanceof JComboBox<?> combo) {
+                return combo;
+            }
+            if (componente instanceof Container hijo) {
+                JComboBox<?> combo = buscarPeriodoCombo(hijo);
+                if (combo != null) {
+                    return combo;
+                }
+            }
+        }
+        return null;
     }
 
     private static JLabel buscarResumen(Container contenedor) {

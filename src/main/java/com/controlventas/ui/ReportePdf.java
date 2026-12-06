@@ -3,13 +3,11 @@ package com.controlventas.ui;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Path;
-import java.text.NumberFormat;
+import java.text.Normalizer;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -21,9 +19,7 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import com.controlventas.model.Venta;
 
 final class ReportePdf {
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final NumberFormat MONEDA =
-            NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-MX"));
+    private static final Pattern MARCAS_DIACRITICAS = Pattern.compile("\\p{M}+");
     private static final float MARGEN = 36;
     private static final float[] ANCHOS = {80, 66, 95, 90, 70, 60, 80, 74, 105};
     private static final String[] ENCABEZADOS = {
@@ -44,17 +40,14 @@ final class ReportePdf {
             for (Venta venta : ventas) {
                 List<String> celdas = List.of(
                         venta.numeroRecibo(),
-                        FECHA.format(venta.fecha()),
+                        Formatos.fechaTabla(venta.fecha()),
                         venta.cliente().toString(),
                         venta.planta().toString(),
                         venta.producto().toString(),
-                        toneladas(venta.toneladas()),
-                        moneda(venta.precioTonelada()) + " / Tn",
-                        moneda(venta.total()),
-                        venta.pagos().isEmpty() ? "Sin pago" : venta.pagos().stream()
-                                .map(pago -> pago.tipo().toString())
-                                .distinct()
-                                .collect(Collectors.joining(", ")));
+                        Formatos.toneladas(venta.toneladas()),
+                        Formatos.moneda(venta.precioTonelada()) + " / Tn",
+                        Formatos.moneda(venta.total()),
+                        Formatos.metodosDePago(venta.pagos()));
                 escritor.fila(celdas, periodo, filtro, zona, asesor);
             }
             escritor.resumen(ventas, periodo, filtro, zona, asesor);
@@ -63,12 +56,46 @@ final class ReportePdf {
         }
     }
 
-    private static String moneda(BigDecimal monto) {
-        return MONEDA.format(monto);
+    static String sanitizarTexto(String valor, PDType1Font fuente) throws IOException {
+        if (valor == null || valor.isEmpty()) {
+            return "";
+        }
+        String normalizado = Normalizer.normalize(valor, Normalizer.Form.NFC)
+                .replaceAll("[\\r\\n\\t]+", " ");
+        if (esCodificable(normalizado, fuente)) {
+            return normalizado;
+        }
+        StringBuilder limpio = new StringBuilder(normalizado.length());
+        int indice = 0;
+        while (indice < normalizado.length()) {
+            int codigo = normalizado.codePointAt(indice);
+            indice += Character.charCount(codigo);
+            if (Character.isISOControl(codigo) || Character.getType(codigo) == Character.FORMAT) {
+                continue;
+            }
+            String caracter = new String(Character.toChars(codigo));
+            if (esCodificable(caracter, fuente)) {
+                limpio.append(caracter);
+                continue;
+            }
+            String sinAcento = MARCAS_DIACRITICAS.matcher(
+                    Normalizer.normalize(caracter, Normalizer.Form.NFD)).replaceAll("");
+            if (!sinAcento.isEmpty() && esCodificable(sinAcento, fuente)) {
+                limpio.append(sinAcento);
+            } else {
+                limpio.append('?');
+            }
+        }
+        return limpio.toString();
     }
 
-    private static String toneladas(BigDecimal cantidad) {
-        return cantidad.stripTrailingZeros().toPlainString() + " Tn";
+    private static boolean esCodificable(String texto, PDType1Font fuente) throws IOException {
+        try {
+            fuente.getStringWidth(texto);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private static final class Escritor {
@@ -93,12 +120,12 @@ final class ReportePdf {
             y = pagina.getMediaBox().getHeight() - 38;
             texto("Reporte de ventas", MARGEN, y, negrita, 18);
             y -= 22;
-            texto("Periodo: " + periodo, MARGEN, y, regular, 9);
+            texto(sanitizarTexto("Periodo: " + periodo, regular), MARGEN, y, regular, 9);
             y -= 14;
-            String tipoReporte = "Tipo de reporte: " + filtro;
-            String etiquetaZona = "Zona: " + zona;
-            String etiquetaAsesor = "Asesor de venta: " + asesor;
-            float anchoPagina = PDRectangle.LETTER.getWidth();
+            String tipoReporte = sanitizarTexto("Tipo de reporte: " + filtro, regular);
+            String etiquetaZona = sanitizarTexto("Zona: " + zona, regular);
+            String etiquetaAsesor = sanitizarTexto("Asesor de venta: " + asesor, regular);
+            float anchoPagina = pagina.getMediaBox().getWidth();
             float anchoTipo = regular.getStringWidth(tipoReporte) * 9 / 1000;
             float anchoZona = regular.getStringWidth(etiquetaZona) * 9 / 1000;
             float xZona = Math.max(MARGEN + anchoTipo + 14,
@@ -116,7 +143,7 @@ final class ReportePdf {
                 texto(etiquetaAsesor, xAsesor, y, regular, 9);
             }
             y -= 14;
-            texto("Generado: " + FECHA.format(LocalDate.now()), MARGEN, y, regular, 9);
+            texto("Generado: " + Formatos.fechaTabla(LocalDate.now()), MARGEN, y, regular, 9);
             y -= 18;
             encabezadoTabla();
         }
@@ -171,15 +198,16 @@ final class ReportePdf {
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             y -= 20;
             texto("Ventas: " + ventas.size(), MARGEN, y, negrita, 10);
-            texto("Total vendido: " + moneda(vendido), MARGEN + 190, y, negrita, 10);
-            texto("Total Toneladas: " + toneladas(totalToneladas), MARGEN + 430, y, negrita, 10);
+            texto("Total vendido: " + Formatos.moneda(vendido), MARGEN + 190, y, negrita, 10);
+            texto("Total Toneladas: " + Formatos.toneladas(totalToneladas), MARGEN + 430, y, negrita, 10);
         }
 
         private List<String> ajustar(String valor, PDType1Font fuente, float tamano, float ancho)
                 throws IOException {
+            String seguro = sanitizarTexto(valor, fuente);
             List<String> lineas = new ArrayList<>();
             StringBuilder linea = new StringBuilder();
-            for (String palabra : valor.split("\\s+")) {
+            for (String palabra : seguro.split("\\s+")) {
                 String candidata = linea.isEmpty() ? palabra : linea + " " + palabra;
                 if (!linea.isEmpty() && fuente.getStringWidth(candidata) * tamano / 1000 > ancho) {
                     lineas.add(linea.toString());
@@ -216,10 +244,11 @@ final class ReportePdf {
 
         private void texto(String valor, float x, float y, PDType1Font fuente, float tamano)
                 throws IOException {
+            String seguro = sanitizarTexto(valor, fuente);
             contenido.beginText();
             contenido.setFont(fuente, tamano);
             contenido.newLineAtOffset(x, y);
-            contenido.showText(valor);
+            contenido.showText(seguro);
             contenido.endText();
         }
 
