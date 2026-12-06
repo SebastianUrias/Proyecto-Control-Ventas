@@ -149,7 +149,7 @@ class RepositorioSqliteTest {
         try (Connection con = segunda.conectar();
              Statement st = con.createStatement();
              ResultSet rs = st.executeQuery("PRAGMA user_version")) {
-            assertEquals(2, rs.getInt(1));
+            assertEquals(BaseDatos.VERSION_ESQUEMA, rs.getInt(1));
         }
     }
 
@@ -188,8 +188,73 @@ class RepositorioSqliteTest {
         try (Connection con = bd.conectar();
              Statement st = con.createStatement();
              ResultSet rs = st.executeQuery("PRAGMA user_version")) {
-            assertEquals(2, rs.getInt(1));
+            assertEquals(BaseDatos.VERSION_ESQUEMA, rs.getInt(1));
         }
+    }
+
+    @Test
+    void activaModoWalEnLaBaseDeDatos() throws SQLException {
+        BaseDatos bd = BaseDatos.abrir(archivo);
+        try (Connection con = bd.conectar();
+             Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery("PRAGMA journal_mode")) {
+            assertTrue(rs.next());
+            assertEquals("wal", rs.getString(1).toLowerCase());
+        }
+    }
+
+    @Test
+    void migraLaBaseVersionDosATresConRespaldoEIndiceUnico() throws SQLException {
+        try (Connection con = java.sql.DriverManager.getConnection("jdbc:sqlite:" + archivo);
+             Statement st = con.createStatement()) {
+            st.execute("""
+                    CREATE TABLE venta (
+                        id INTEGER PRIMARY KEY,
+                        fecha TEXT NOT NULL,
+                        cliente_id INTEGER NOT NULL,
+                        producto TEXT NOT NULL,
+                        planta TEXT NOT NULL,
+                        precio_tonelada TEXT NOT NULL,
+                        cantidad TEXT NOT NULL,
+                        unidad TEXT NOT NULL,
+                        numero_recibo TEXT NOT NULL DEFAULT ''
+                    )""");
+            st.execute("PRAGMA user_version = 2");
+        }
+
+        BaseDatos bd = BaseDatos.abrir(archivo);
+
+        assertTrue(Files.exists(bd.carpetaRespaldos().resolve("ventas-pre-migracion-v2.db")));
+        try (Connection con = bd.conectar();
+             Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery("PRAGMA user_version")) {
+            assertEquals(BaseDatos.VERSION_ESQUEMA, rs.getInt(1));
+        }
+    }
+
+    @Test
+    void rechazaNumeroReciboDuplicadoEnBaseDeDatosPeroPermiteMultiplesVacios() {
+        BaseDatos bd = BaseDatos.abrir(archivo);
+        RepositorioSqlite repo = new RepositorioSqlite(bd);
+        Cliente ana = new Cliente("Ana", "Ruiz", "", "6670000000");
+        repo.guardarCliente(ana);
+
+        repo.guardarVenta(new Venta("9001", LocalDate.of(2026, 10, 5), ana,
+                Producto.UREA, Planta.TRINIDAD, new BigDecimal("5000"),
+                new BigDecimal("1"), UnidadCantidad.TN, List.of()));
+        assertThrows(ErrorBaseDatos.class, () -> repo.guardarVenta(
+                new Venta("9001", LocalDate.of(2026, 10, 6), ana,
+                        Producto.UREA, Planta.TRINIDAD, new BigDecimal("5000"),
+                        new BigDecimal("1"), UnidadCantidad.TN, List.of())));
+
+        repo.guardarVenta(new Venta("", LocalDate.of(2026, 10, 7), ana,
+                Producto.UREA, Planta.TRINIDAD, new BigDecimal("5000"),
+                new BigDecimal("1"), UnidadCantidad.TN, List.of()));
+        repo.guardarVenta(new Venta("", LocalDate.of(2026, 10, 8), ana,
+                Producto.UREA, Planta.TRINIDAD, new BigDecimal("5000"),
+                new BigDecimal("1"), UnidadCantidad.TN, List.of()));
+
+        assertEquals(3, repo.cargarVentas().size());
     }
 
     @Test

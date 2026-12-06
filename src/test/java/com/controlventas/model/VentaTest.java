@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class VentaTest {
     @Test
@@ -46,5 +47,22 @@ class VentaTest {
 
         assertEquals(new BigDecimal("1350.00"), venta.total());
         assertEquals(new BigDecimal("0.3"), venta.toneladas());
+    }
+
+    @Test
+    void rechazaPrecioOCantidadNoPositivos() {
+        Cliente cliente = new Cliente("Ana", "López", "");
+        assertThrows(IllegalArgumentException.class,
+                () -> new Venta(LocalDate.now(), cliente, Producto.UREA, Planta.TRINIDAD,
+                        BigDecimal.ZERO, new BigDecimal("100")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Venta(LocalDate.now(), cliente, Producto.UREA, Planta.TRINIDAD,
+                        new BigDecimal("-10"), new BigDecimal("100")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Venta(LocalDate.now(), cliente, Producto.UREA, Planta.TRINIDAD,
+                        new BigDecimal("4500"), BigDecimal.ZERO));
+        assertThrows(IllegalArgumentException.class,
+                () -> new Venta(LocalDate.now(), cliente, Producto.UREA, Planta.TRINIDAD,
+                        new BigDecimal("4500"), new BigDecimal("-5")));
     }
 }

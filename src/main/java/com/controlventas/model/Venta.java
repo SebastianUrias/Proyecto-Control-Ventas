@@ -17,7 +17,13 @@ public record Venta(String numeroRecibo, LocalDate fecha, Cliente cliente, Produ
         Objects.requireNonNull(producto, "El producto es obligatorio.");
         Objects.requireNonNull(planta, "La planta es obligatoria.");
         Objects.requireNonNull(precioTonelada, "El precio por tonelada es obligatorio.");
+        if (precioTonelada.signum() <= 0) {
+            throw new IllegalArgumentException("El precio por tonelada debe ser mayor a cero.");
+        }
         Objects.requireNonNull(cantidad, "La cantidad es obligatoria.");
+        if (cantidad.signum() <= 0) {
+            throw new IllegalArgumentException("La cantidad debe ser mayor a cero.");
+        }
         Objects.requireNonNull(unidadCantidad, "La unidad de cantidad es obligatoria.");
         pagos = List.copyOf(Objects.requireNonNull(pagos, "La lista de pagos es obligatoria."));
     }

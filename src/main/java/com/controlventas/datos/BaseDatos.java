@@ -24,7 +24,7 @@ import java.util.stream.Stream;
  * conexiones olvidadas.
  */
 public final class BaseDatos {
-    private static final int VERSION_ESQUEMA = 2;
+    static final int VERSION_ESQUEMA = 3;
     private static final String PREFIJO_RESPALDO = "ventas-";
     private static final String SUFIJO_RESPALDO = ".db";
     // Nombre del respaldo: ventas-dia-mes-año.db (por ejemplo ventas-09-10-2026.db)
@@ -105,6 +105,10 @@ public final class BaseDatos {
         return archivo;
     }
 
+    public Path carpetaDatos() {
+        return archivo.getParent();
+    }
+
     public Path carpetaRespaldos() {
         return archivo.getParent().resolve("respaldos");
     }
@@ -115,6 +119,7 @@ public final class BaseDatos {
             try (Statement st = con.createStatement()) {
                 st.execute("PRAGMA foreign_keys = ON");
                 st.execute("PRAGMA busy_timeout = 5000");
+                st.execute("PRAGMA synchronous = NORMAL");
             }
             return con;
         } catch (SQLException e) {
@@ -132,6 +137,10 @@ public final class BaseDatos {
             if (version > VERSION_ESQUEMA) {
                 throw new ErrorBaseDatos("La base de datos fue creada por una versión más nueva "
                         + "de la aplicación (esquema " + version + ").");
+            }
+            try (Statement st = con.createStatement();
+                 ResultSet rs = st.executeQuery("PRAGMA journal_mode = WAL")) {
+                rs.next();
             }
             if (version > 0 && version < VERSION_ESQUEMA) {
                 respaldarAntesDeMigrar(con, version);
@@ -154,6 +163,19 @@ public final class BaseDatos {
                 con.setAutoCommit(false);
                 try (Statement st = con.createStatement()) {
                     st.executeUpdate("ALTER TABLE venta ADD COLUMN numero_recibo TEXT NOT NULL DEFAULT ''");
+                    st.execute("PRAGMA user_version = 2");
+                    con.commit();
+                    version = 2;
+                } catch (SQLException e) {
+                    con.rollback();
+                    throw e;
+                }
+            }
+            if (version == 2) {
+                con.setAutoCommit(false);
+                try (Statement st = con.createStatement()) {
+                    st.executeUpdate("CREATE UNIQUE INDEX IF NOT EXISTS idx_venta_numero_recibo "
+                            + "ON venta(numero_recibo) WHERE numero_recibo <> ''");
                     st.execute("PRAGMA user_version = " + VERSION_ESQUEMA);
                     con.commit();
                 } catch (SQLException e) {
