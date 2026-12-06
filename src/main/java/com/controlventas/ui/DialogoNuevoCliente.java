@@ -23,10 +23,6 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
-import javax.swing.text.AbstractDocument;
-import javax.swing.text.AttributeSet;
-import javax.swing.text.BadLocationException;
-import javax.swing.text.DocumentFilter;
 
 import com.controlventas.model.Cliente;
 
@@ -57,10 +53,10 @@ final class DialogoNuevoCliente extends JDialog {
         this.original = original;
         this.alCrear = alCrear;
 
-        aplicarFiltro(txtCelular, FORMATO_CELULAR);
-        aplicarFiltro(txtNombre, FORMATO_NOMBRE);
-        aplicarFiltro(txtApellidoPaterno, FORMATO_NOMBRE);
-        aplicarFiltro(txtApellidoMaterno, FORMATO_NOMBRE);
+        FiltrosEntrada.aplicarFiltroPatron(txtCelular, FORMATO_CELULAR);
+        FiltrosEntrada.aplicarFiltroPatron(txtNombre, FORMATO_NOMBRE);
+        FiltrosEntrada.aplicarFiltroPatron(txtApellidoPaterno, FORMATO_NOMBRE);
+        FiltrosEntrada.aplicarFiltroPatron(txtApellidoMaterno, FORMATO_NOMBRE);
         if (original != null) {
             txtCelular.setText(original.telefono());
             txtNombre.setText(original.nombre());
@@ -130,28 +126,6 @@ final class DialogoNuevoCliente extends JDialog {
         g.gridx = 1;
         g.weightx = 1;
         panel.add(campo, g);
-    }
-
-    private static void aplicarFiltro(JTextField campo, Pattern formato) {
-        ((AbstractDocument) campo.getDocument()).setDocumentFilter(new DocumentFilter() {
-            @Override
-            public void insertString(FilterBypass bypass, int offset, String texto, AttributeSet attrs)
-                    throws BadLocationException {
-                replace(bypass, offset, 0, texto, attrs);
-            }
-
-            @Override
-            public void replace(FilterBypass bypass, int offset, int longitud, String texto, AttributeSet attrs)
-                    throws BadLocationException {
-                String actual = bypass.getDocument().getText(0, bypass.getDocument().getLength());
-                String insercion = texto == null ? "" : texto;
-                String nuevo = actual.substring(0, offset) + insercion
-                        + actual.substring(offset + longitud);
-                if (formato.matcher(nuevo).matches()) {
-                    bypass.replace(offset, longitud, insercion, attrs);
-                }
-            }
-        });
     }
 
     private void guardarCliente() {
