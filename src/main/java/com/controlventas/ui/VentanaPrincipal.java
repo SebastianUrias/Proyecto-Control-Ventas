@@ -24,12 +24,15 @@ import com.controlventas.model.Venta;
 public class VentanaPrincipal extends JFrame {
     private final List<Cliente> clientes;
     private final List<Venta> ventas;
+    private final JPanel contenido = new JPanel(new BorderLayout());
     private final JPanel vistas = new JPanel(new CardLayout());
     private final Map<String, JButton> botonesNavegacion = new LinkedHashMap<>();
     private final PanelInicio panelInicio;
     private final PanelNuevaVenta nuevaVenta;
     private final PanelClientes panelClientes;
+    private final PanelReportes panelReportes;
     private final PanelEliminarVenta eliminarVenta;
+    private JPanel avisoRespaldo;
 
     public VentanaPrincipal(RepositorioSqlite repositorio) {
         super("Control de Ventas");
@@ -41,7 +44,6 @@ public class VentanaPrincipal extends JFrame {
         setLocationRelativeTo(null);
         setExtendedState(JFrame.MAXIMIZED_BOTH);
 
-        JPanel contenido = new JPanel(new BorderLayout());
         contenido.setBackground(Estilo.FONDO);
         contenido.add(crearEncabezado(), BorderLayout.NORTH);
         contenido.add(vistas, BorderLayout.CENTER);
@@ -68,7 +70,9 @@ public class VentanaPrincipal extends JFrame {
                     refrescarPanelInicio();
                 }, () -> {
                     mostrarVista("clientes");
-                    return panelClientes.agregarCliente();
+                    Cliente creado = panelClientes.agregarCliente();
+                    mostrarVista("inicio");
+                    return creado;
                 }, numeroRecibo -> PanelNuevaVenta.numeroReciboRegistrado(ventas, numeroRecibo));
 
         eliminarVenta = new PanelEliminarVenta(ventas, venta -> {
@@ -76,12 +80,45 @@ public class VentanaPrincipal extends JFrame {
             ventas.removeIf(v -> v == venta);
         });
 
+        panelReportes = new PanelReportes(ventas);
         panelInicio = new PanelInicio(ventas, clientes, () -> mostrarVista("clientes"), nuevaVenta);
         vistas.add(panelInicio, "inicio");
         vistas.add(panelClientes, "clientes");
-        vistas.add(new PanelReportes(ventas), "reportes");
+        vistas.add(panelReportes, "reportes");
         vistas.add(eliminarVenta, "eliminar");
         mostrarVista("inicio");
+    }
+
+    /** Muestra un aviso discreto en la parte inferior cuando el respaldo diario falla. */
+    public void mostrarAvisoRespaldo(String mensaje) {
+        if (avisoRespaldo != null) {
+            contenido.remove(avisoRespaldo);
+        }
+        JPanel banner = new JPanel(new BorderLayout(12, 0));
+        banner.setBackground(new Color(255, 243, 205));
+        banner.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(218, 179, 89)),
+                BorderFactory.createEmptyBorder(8, 20, 8, 20)));
+
+        JLabel texto = new JLabel(mensaje);
+        texto.setForeground(new Color(102, 77, 3));
+        texto.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        banner.add(texto, BorderLayout.CENTER);
+
+        JButton cerrar = new JButton("Entendido");
+        cerrar.setFocusPainted(false);
+        cerrar.addActionListener(e -> {
+            contenido.remove(banner);
+            avisoRespaldo = null;
+            contenido.revalidate();
+            contenido.repaint();
+        });
+        banner.add(cerrar, BorderLayout.EAST);
+
+        avisoRespaldo = banner;
+        contenido.add(banner, BorderLayout.SOUTH);
+        contenido.revalidate();
+        contenido.repaint();
     }
 
     private JPanel crearEncabezado() {
@@ -139,9 +176,10 @@ public class VentanaPrincipal extends JFrame {
             case "inicio" -> panelInicio.refrescar();
             case "venta" -> panelInicio.mostrarFormularioVenta();
             case "clientes" -> panelClientes.refrescar();
+            case "reportes" -> panelReportes.refrescar();
             case "eliminar" -> eliminarVenta.refrescar();
             default -> {
-                // Los reportes consultan la misma lista de ventas en memoria.
+                // Sin acción adicional.
             }
         }
     }

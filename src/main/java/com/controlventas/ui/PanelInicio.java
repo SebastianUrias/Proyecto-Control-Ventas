@@ -15,14 +15,10 @@ import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
 import java.awt.event.MouseWheelListener;
 import java.math.BigDecimal;
-import java.text.DecimalFormat;
-import java.text.NumberFormat;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import javax.swing.BorderFactory;
@@ -42,11 +38,6 @@ import com.controlventas.model.Venta;
 
 /** Portada con un resumen visual de los datos que ya administra la aplicación. */
 public class PanelInicio extends JPanel {
-    private static final Locale LOCALE_MX = Locale.forLanguageTag("es-MX");
-    private static final NumberFormat MONEDA = NumberFormat.getCurrencyInstance(LOCALE_MX);
-    private static final DecimalFormat CANTIDAD = new DecimalFormat("#,##0.##");
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-
     private final List<Venta> ventas;
     private final List<Cliente> clientes;
     private final Runnable alConsultarClientes;
@@ -105,6 +96,7 @@ public class PanelInicio extends JPanel {
     }
 
     public void refrescar() {
+        panelNuevaVenta.refrescarClienteSeleccionado();
         refrescarContenido();
     }
 
@@ -181,9 +173,9 @@ public class PanelInicio extends JPanel {
             }
         }
 
-        ventasDia.setText(MONEDA.format(totalDia));
-        ventasMes.setText(MONEDA.format(totalMes));
-        ventasTotal.setText(MONEDA.format(totalAcumulado));
+        ventasDia.setText(Formatos.moneda(totalDia));
+        ventasMes.setText(Formatos.moneda(totalMes));
+        ventasTotal.setText(Formatos.moneda(totalAcumulado));
         conteoClientes.setText(clientes.size()
                 + (clientes.size() == 1 ? " cliente registrado." : " clientes registrados."));
         grafica.setVolumenes(volumenPorProducto);
@@ -250,7 +242,7 @@ public class PanelInicio extends JPanel {
         JTable tabla = new JTable(modeloVentas);
         tabla.setRowHeight(32);
         tabla.setFillsViewportHeight(true);
-        tabla.setAutoCreateRowSorter(true);
+        tabla.setRowSorter(OrdenadoresTabla.paraVentasRecientes(modeloVentas));
         tabla.getTableHeader().setReorderingAllowed(false);
         Estilo.estilizarEncabezadoTabla(tabla);
         JScrollPane scroll = new JScrollPane(tabla);
@@ -365,11 +357,11 @@ public class PanelInicio extends JPanel {
         for (Venta venta : recientes) {
             modeloVentas.addRow(new Object[]{
                     venta.numeroRecibo(),
-                    FECHA.format(venta.fecha()),
+                    Formatos.fechaTabla(venta.fecha()),
                     venta.cliente().toString(),
                     venta.producto().toString(),
-                    CANTIDAD.format(venta.cantidad()) + " " + venta.unidadCantidad(),
-                    MONEDA.format(venta.total())
+                    Formatos.cantidadConUnidad(venta),
+                    Formatos.moneda(venta.total())
             });
         }
     }
@@ -427,7 +419,7 @@ public class PanelInicio extends JPanel {
                     g.fillRoundRect(xBarra, y + 3, ancho, 12, 8, 8);
                 }
                 g.setColor(Estilo.TEXTO_SECUNDARIO);
-                String valor = CANTIDAD.format(cantidad) + " Tn";
+                String valor = Formatos.cantidad(cantidad) + " Tn";
                 int anchoTexto = g.getFontMetrics().stringWidth(valor);
                 g.drawString(valor, getWidth() - anchoTexto, y + 14);
             }
