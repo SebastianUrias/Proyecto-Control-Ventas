@@ -43,6 +43,10 @@ una versión incremental automática (también puedes indicar `-AppVersion 1.0.1
 u omitir pruebas con `-SkipTests`) y conserva el mismo `UpgradeCode` que la
 versión inicial `1.0.0`.
 
+También puedes generarlo automáticamente en la nube y publicarlo en **GitHub Releases**
+desde **Actions → Release Windows Installer → Run workflow**, o subiendo un tag
+como `v1.1.0` (`.github/workflows/release.yml`).
+
 ### Instalar o actualizar en la laptop
 
 - **Primera instalación**: copia el `.exe` a la laptop y ejecútalo. Se instala
