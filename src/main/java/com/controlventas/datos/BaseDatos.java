@@ -1,6 +1,7 @@
 package com.controlventas.datos;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -191,8 +192,17 @@ public final class BaseDatos {
     private void respaldarAntesDeMigrar(Connection con, int versionActual) throws IOException, SQLException {
         Path destino = carpetaRespaldos().resolve(
                 PREFIJO_RESPALDO + "pre-migracion-v" + versionActual + SUFIJO_RESPALDO);
-        if (!Files.exists(destino)) {
-            copiarBase(con, destino);
+        if (Files.exists(destino)) {
+            return;
+        }
+        Files.createDirectories(destino.getParent());
+        Path temporal = archivoTemporal(destino);
+        try {
+            vaciarEn(con, temporal);
+            moverConReintentos(temporal, destino);
+        } catch (IOException | SQLException e) {
+            limpiarTemporalSilencioso(temporal, e);
+            throw e;
         }
     }
 
@@ -208,8 +218,17 @@ public final class BaseDatos {
             if (Files.exists(destino) || Files.exists(formatoAnterior)) {
                 return false;
             }
-            try (Connection con = conectar()) {
-                copiarBase(con, destino);
+            Files.createDirectories(carpeta);
+            Path temporal = archivoTemporal(destino);
+            try {
+                // Se cierra la conexión antes de mover el temporal para evitar bloqueos de archivo en Windows.
+                try (Connection con = conectar()) {
+                    vaciarEn(con, temporal);
+                }
+                moverConReintentos(temporal, destino);
+            } catch (IOException | SQLException e) {
+                limpiarTemporalSilencioso(temporal, e);
+                throw e;
             }
             podarRespaldos(carpeta, conservar);
             return true;
@@ -218,24 +237,81 @@ public final class BaseDatos {
         }
     }
 
-    private static void copiarBase(Connection con, Path destino) throws IOException, SQLException {
-        Path carpeta = destino.getParent();
-        Files.createDirectories(carpeta);
-        Path temporal = carpeta.resolve(destino.getFileName() + ".tmp");
+    private static Path archivoTemporal(Path destino) {
+        return destino.getParent().resolve(destino.getFileName()
+                + "." + ProcessHandle.current().pid() + "-" + System.nanoTime() + ".tmp");
+    }
+
+    private static void vaciarEn(Connection con, Path temporal) throws IOException, SQLException {
         Files.deleteIfExists(temporal);
-        try {
-            try (PreparedStatement ps = con.prepareStatement("VACUUM INTO ?")) {
-                ps.setString(1, temporal.toString());
-                ps.execute();
+        try (PreparedStatement ps = con.prepareStatement("VACUUM INTO ?")) {
+            ps.setString(1, temporal.toString());
+            ps.execute();
+        }
+    }
+
+    static void moverConReintentos(Path origen, Path destino) throws IOException {
+        long pausaMs = 50L;
+        IOException ultimoError = null;
+        for (int intento = 0; intento < 6; intento++) {
+            if (Files.exists(destino)) {
+                borrarSilencioso(origen);
+                return;
             }
-            Files.move(temporal, destino, StandardCopyOption.ATOMIC_MOVE);
-        } catch (IOException | SQLException e) {
             try {
-                Files.deleteIfExists(temporal);
-            } catch (IOException limpieza) {
-                e.addSuppressed(limpieza);
+                try {
+                    Files.move(origen, destino, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException noAtomico) {
+                    Files.move(origen, destino);
+                }
+                return;
+            } catch (IOException e) {
+                ultimoError = e;
+                if (intento < 5) {
+                    esperar(pausaMs);
+                    pausaMs *= 2;
+                }
             }
-            throw e;
+        }
+        if (Files.exists(destino)) {
+            borrarSilencioso(origen);
+            return;
+        }
+        // Si el antivirus aún retiene el bloqueo de escritura/renombre sobre el temporal,
+        // Files.copy solo necesita permiso de lectura para completar el respaldo en destino.
+        try {
+            Files.copy(origen, destino);
+            borrarSilencioso(origen);
+        } catch (IOException copiaError) {
+            if (ultimoError != null) {
+                copiaError.addSuppressed(ultimoError);
+            }
+            throw copiaError;
+        }
+    }
+
+    private static void esperar(long milisegundos) {
+        try {
+            Thread.sleep(milisegundos);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static void borrarSilencioso(Path archivo) {
+        try {
+            Files.deleteIfExists(archivo);
+        } catch (IOException e) {
+            archivo.toFile().deleteOnExit();
+        }
+    }
+
+    private static void limpiarTemporalSilencioso(Path temporal, Throwable principal) {
+        try {
+            Files.deleteIfExists(temporal);
+        } catch (IOException limpieza) {
+            principal.addSuppressed(limpieza);
+            temporal.toFile().deleteOnExit();
         }
     }
 
@@ -251,7 +327,12 @@ public final class BaseDatos {
                     .toList();
         }
         for (int i = conservar; i < respaldos.size(); i++) {
-            Files.deleteIfExists(respaldos.get(i));
+            Path antiguo = respaldos.get(i);
+            try {
+                Files.deleteIfExists(antiguo);
+            } catch (IOException e) {
+                RegistroErrores.registrarError("Poda de respaldo antiguo " + antiguo.getFileName(), e);
+            }
         }
     }
 

@@ -36,7 +36,7 @@ final class PanelPagosVenta extends JPanel {
     private final JTextField txtMontoPago = new JTextField(12);
     private final DefaultListModel<Pago> modeloPagos = new DefaultListModel<>();
     private final JList<Pago> listaPagos = new JList<>(modeloPagos);
-    private final JLabel lblSaldo = new JLabel("Completa cantidad y precio unitario para registrar pagos.");
+    private final JLabel lblSaldo = new JLabel();
     private final JButton btnAnadirFormaDePago = new JButton("Añadir pago");
     private final JButton btnQuitarPago = new JButton("Quitar pago");
 
@@ -80,6 +80,7 @@ final class PanelPagosVenta extends JPanel {
         g.weightx = 1;
         captura.add(btnAnadirFormaDePago, g);
         g.gridy = 3;
+        mostrarSaldo("Completa cantidad y precio unitario para registrar pagos.");
         captura.add(lblSaldo, g);
         add(captura, BorderLayout.NORTH);
 
@@ -163,16 +164,20 @@ final class PanelPagosVenta extends JPanel {
         btnQuitarPago.setEnabled(ventaCompleta && listaPagos.getSelectedIndex() >= 0);
 
         if (!fechaOk) {
-            lblSaldo.setText("Revisa la fecha: debe ser día-mes-año y no posterior a hoy.");
+            mostrarSaldo("Revisa la fecha: debe ser día-mes-año y no posterior a hoy.");
         } else if (!datosCompletos) {
-            lblSaldo.setText("Completa los datos de la venta para habilitar los pagos.");
+            mostrarSaldo("Completa los datos de la venta para habilitar los pagos.");
         } else if (!totalCalculado) {
-            lblSaldo.setText("El total debe ser mayor a $0.00 para registrar pagos.");
+            mostrarSaldo("El total debe ser mayor a $0.00 para registrar pagos.");
         } else if (saldo.signum() < 0) {
-            lblSaldo.setText("Pagos exceden el total por " + Formatos.moneda(saldo.negate()));
+            mostrarSaldo("Pagos exceden el total por " + Formatos.moneda(saldo.negate()));
         } else {
-            lblSaldo.setText("Saldo restante: " + Formatos.moneda(saldo));
+            mostrarSaldo("Saldo restante: " + Formatos.moneda(saldo));
         }
+    }
+
+    private void mostrarSaldo(String mensaje) {
+        lblSaldo.setText("<html><div style='width:260px'>" + mensaje + "</div></html>");
     }
 
     BigDecimal totalPagado() {

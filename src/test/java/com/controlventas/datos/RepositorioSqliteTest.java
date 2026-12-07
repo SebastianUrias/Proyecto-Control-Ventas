@@ -427,4 +427,36 @@ class RepositorioSqliteTest {
 
         assertEquals(0, contar(bd, "venta"));
     }
+
+    @Test
+    void respaldoDiarioNoDejaArchivosTemporales() throws IOException {
+        BaseDatos bd = BaseDatos.abrir(archivo);
+        new RepositorioSqlite(bd).guardarVenta(ventaDeEjemplo(new Cliente("Ana", "Ruiz", "", "6670000000")));
+
+        assertTrue(bd.respaldarDiario(LocalDate.of(2026, 12, 6), 5));
+
+        try (Stream<Path> archivos = Files.list(bd.carpetaRespaldos())) {
+            List<Path> temporales = archivos
+                    .filter(p -> p.getFileName().toString().endsWith(".tmp"))
+                    .toList();
+            assertEquals(List.of(), temporales);
+        }
+    }
+
+    @Test
+    void moverConReintentosMueveArchivoYLimpiaOrigenSiDestinoYaExiste() throws IOException {
+        Path origen = carpeta.resolve("origen.tmp");
+        Path destino = carpeta.resolve("destino.db");
+        Files.writeString(origen, "nuevo");
+
+        BaseDatos.moverConReintentos(origen, destino);
+        assertFalse(Files.exists(origen));
+        assertEquals("nuevo", Files.readString(destino));
+
+        Path otroOrigen = carpeta.resolve("otro.tmp");
+        Files.writeString(otroOrigen, "duplicado");
+        BaseDatos.moverConReintentos(otroOrigen, destino);
+        assertFalse(Files.exists(otroOrigen));
+        assertEquals("nuevo", Files.readString(destino));
+    }
 }

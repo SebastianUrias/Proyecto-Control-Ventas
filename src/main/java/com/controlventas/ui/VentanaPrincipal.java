@@ -103,6 +103,7 @@ public class VentanaPrincipal extends JFrame {
         JLabel texto = new JLabel(mensaje);
         texto.setForeground(new Color(102, 77, 3));
         texto.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        texto.setToolTipText(mensaje);
         banner.add(texto, BorderLayout.CENTER);
 
         JButton cerrar = new JButton("Entendido");
