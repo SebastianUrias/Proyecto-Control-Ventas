@@ -2,17 +2,28 @@ name: Release Windows Installer
 
 on:
   push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - '.github/**'
+      - '.vscode/**'
+      - '.gitignore'
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Versión opcional (ej. 1.1.1). Si se deja vacía, se genera automáticamente.'
+        description: 'Versión opcional (ej. 1.1.1). Si se deja vacía, incrementa el último tag.'
         required: false
         type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-windows
+  cancel-in-progress: false
 
 jobs:
   build-and-release:
@@ -24,6 +35,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 25
         uses: actions/setup-java@v4
@@ -49,20 +62,33 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_TYPE -eq 'branch') {
+            $tagsEnHead = @(git tag --points-at HEAD 'v*' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            if ($tagsEnHead.Count -gt 0) {
+              "skip=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+              Write-Output "HEAD ya tiene el tag $($tagsEnHead -join ', '). Se omite compilación duplicada."
+              exit 0
+            }
+          }
+
           $wixDir = Join-Path $env:RUNNER_TEMP 'wix311'
           $appVersion = ''
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $appVersion = $env:GITHUB_REF_NAME -replace '^v', ''
           } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_VERSION)) {
             $appVersion = $env:INPUT_VERSION.Trim() -replace '^v', ''
+          } else {
+            $ultimoTag = git tag --list 'v*.*.*' --sort=-v:refname |
+              Where-Object { $_ -match '^v(\d+)\.(\d+)\.(\d+)$' } |
+              Select-Object -First 1
+            if ($ultimoTag -match '^v(\d+)\.(\d+)\.(\d+)$') {
+              $appVersion = "$($Matches[1]).$($Matches[2]).$([int]$Matches[3] + 1)"
+            } else {
+              $appVersion = '1.0.1'
+            }
           }
 
-          $buildParams = @{ WixBinPath = $wixDir }
-          if (-not [string]::IsNullOrWhiteSpace($appVersion)) {
-            $buildParams.AppVersion = $appVersion
-          }
-
-          & .\build-exe.ps1 @buildParams
+          & .\build-exe.ps1 -WixBinPath $wixDir -AppVersion $appVersion
 
           $exe = Get-ChildItem -LiteralPath 'dist' -Filter 'ControlVentas-*.exe' | Select-Object -First 1
           if ($null -eq $exe) {
@@ -74,18 +100,21 @@ jobs:
           $version = $Matches[1]
           $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "v$version" }
 
+          "skip=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "exe_path=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "exe_name=$($exe.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
       - name: Upload installer artifact
+        if: steps.build.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.build.outputs.exe_name }}
           path: ${{ steps.build.outputs.exe_path }}
 
       - name: Publish GitHub Release
+        if: steps.build.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           EXE_PATH: ${{ steps.build.outputs.exe_path }}

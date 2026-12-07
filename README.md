@@ -44,8 +44,11 @@ u omitir pruebas con `-SkipTests`) y conserva el mismo `UpgradeCode` que la
 versión inicial `1.0.0`.
 
 También puedes generarlo automáticamente en la nube y publicarlo en **GitHub Releases**
-desde **Actions → Release Windows Installer → Run workflow**, o subiendo un tag
-como `v1.1.0` (`.github/workflows/release.yml`).
+mediante el flujo **`testing` → Pull Request (con tests en verde) → `main`**: al
+integrar cambios de código en `main`, `.github/workflows/release.yml` incrementa la
+última versión (`v1.1.0` → `1.1.1`) y publica el `.exe` automáticamente. También
+soporta disparo manual desde **Actions → Release Windows Installer → Run workflow**
+o mediante un tag `v*`.
 
 ### Instalar o actualizar en la laptop
 
